@@ -196,7 +196,8 @@ table.hist { table-layout: fixed; }
       <button type="button" class="btn-ghost" data-who="inhaber">Inhaber</button>
     </div>
     <label class="small muted" for="pw">Passwort</label>
-    <input id="pw" type="password" autocomplete="current-password" required>
+    <input id="pw" type="password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" required>
+    <label class="small muted" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="pwShow" style="width:20px;height:20px"> Passwort anzeigen</label>
     <button class="btn-primary" type="submit" id="loginBtn">Anmelden</button>
     <div class="hint" id="loginMsg"></div>
   </form>
@@ -1010,11 +1011,18 @@ table.hist { table-layout: fixed; }
     document.querySelectorAll(".who-switch button").forEach(x => x.classList.toggle("on", x === b));
     $("pw").focus();
   }));
+  $("pwShow").addEventListener("change", () => { $("pw").type = $("pwShow").checked ? "text" : "password"; });
   $("loginForm").addEventListener("submit", async e => {
     e.preventDefault();
     $("loginBtn").disabled = true; $("loginMsg").textContent = "Anmelden …";
-    try { await firebase.auth().signInWithEmailAndPassword(LOGIN[loginWho], $("pw").value); $("pw").value = ""; }
-    catch (err) { $("loginMsg").textContent = "Anmeldung fehlgeschlagen. Passwort prüfen."; }
+    try { await firebase.auth().signInWithEmailAndPassword(LOGIN[loginWho], $("pw").value.trim()); $("pw").value = ""; }
+    catch (err) {
+      const c = (err && err.code) || "";
+      $("loginMsg").textContent = /too-many-requests/.test(c) ? "Zu viele Versuche. Bitte ein paar Minuten warten und dann erneut versuchen."
+        : /network/.test(c) ? "Keine Internetverbindung zum Anmeldedienst. Bitte Verbindung prüfen."
+        : /invalid|wrong-password|user-not-found/.test(c) ? "Passwort falsch für „" + (loginWho === "inhaber" ? "Inhaber" : "Mitarbeiter") + "“. Bitte prüfen (Groß-/Kleinschreibung)."
+        : "Anmeldung fehlgeschlagen (" + c + ").";
+    }
     $("loginBtn").disabled = false;
   });
   $("logoutBtn").addEventListener("click", () => { if (confirmLogout.armed) { firebase.auth().signOut().then(() => location.reload()); } else { confirmLogout.armed = true; toast("Zum Abmelden nochmals tippen"); setTimeout(() => confirmLogout.armed = false, 4000); } });
