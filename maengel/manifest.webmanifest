@@ -1,0 +1,14 @@
+{
+  "name": "Mängelanzeige",
+  "short_name": "Mängel",
+  "id": "/toilettencheck/maengel/",
+  "start_url": "/toilettencheck/maengel/",
+  "scope": "/toilettencheck/maengel/",
+  "display": "standalone",
+  "background_color": "#c2410c",
+  "theme_color": "#c2410c",
+  "icons": [
+    { "src": "../icons/maengel-192.png?v=3", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "../icons/maengel-512.png?v=3", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ]
+}
