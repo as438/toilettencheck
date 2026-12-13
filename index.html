@@ -1,0 +1,1065 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style>
+</head><body></head><body>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Toilettencheck</title>
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="WC-Check">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Archivo:wght@600;800&display=swap">
+<style>
+body{margin:0}
+/* Layout: one column, timeline of today's 5 check times on top, the active checklist, then history. Sanitary-tile cool neutrals, teal accent. */
+:root {
+  --bg: #f3f6f7;
+  --surface: #ffffff;
+  --line: #d5dfe2;
+  --fg: #14232a;
+  --muted: #5a6d74;
+  --accent: #0b7285;
+  --accent-fg: #ffffff;
+  --ok: #2f9e44; --ok-bg: #e6f6ea;
+  --warn: #d49b00; --warn-bg: #fff6d6;
+  --bad: #d6336c; --bad-bg: #fde8ef;
+  --idle: #c4cfd3;
+  --font-display: "Archivo", "Helvetica Neue", Arial, sans-serif;
+  --font-body: "Atkinson Hyperlegible", "Segoe UI", system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #0f171a; --surface: #172227; --line: #2a3a40; --fg: #e4eef0; --muted: #93a7ad;
+  --accent: #3bc9db; --accent-fg: #062a30;
+  --ok: #51cf66; --ok-bg: #16301d; --warn: #fcc419; --warn-bg: #352b0b; --bad: #f06595; --bad-bg: #3a1726; --idle: #3b4d53;
+  color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #0f171a; --surface: #172227; --line: #2a3a40; --fg: #e4eef0; --muted: #93a7ad;
+  --accent: #3bc9db; --accent-fg: #062a30;
+  --ok: #51cf66; --ok-bg: #16301d; --warn: #fcc419; --warn-bg: #352b0b; --bad: #f06595; --bad-bg: #3a1726; --idle: #3b4d53;
+  color-scheme: dark }
+
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--fg); font-family: var(--font-body); font-size: 16px; line-height: 1.45; }
+.wrap { max-width: 860px; margin: 0 auto; padding-block: 20px 48px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: grid; gap: 24px; }
+h1, h2, h3 { font-family: var(--font-display); margin: 0; text-wrap: balance; }
+h1 { font-size: 1.7rem; font-weight: 800; letter-spacing: -0.01em; }
+h2 { font-size: 1.15rem; font-weight: 800; }
+h3 { font-size: 1rem; font-weight: 600; }
+.muted { color: var(--muted); }
+.small { font-size: 0.85rem; }
+button { font: inherit; cursor: pointer; }
+button:focus-visible, textarea:focus-visible, input:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: end; gap: 12px; }
+.clock { font-family: var(--font-display); font-weight: 800; font-size: 1.7rem; font-variant-numeric: tabular-nums; }
+.tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.btn-ghost { background: transparent; border: 1px solid var(--line); color: var(--fg); border-radius: 8px; padding: 6px 12px; }
+.btn-ghost:hover { border-color: var(--accent); }
+
+.banner { border-radius: 12px; padding: 14px 16px; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; justify-content: space-between; background: var(--bad-bg); border: 2px solid var(--bad); }
+.banner.due { background: var(--warn-bg); border-color: var(--warn); }
+.banner strong { font-family: var(--font-display); }
+
+.slots { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.slot { background: var(--surface); border: 2px solid var(--line); border-radius: 12px; padding: 10px 8px; text-align: left; color: var(--fg); display: grid; gap: 2px; min-width: 0; }
+.slot .t { font-family: var(--font-display); font-weight: 800; font-size: 1.25rem; font-variant-numeric: tabular-nums; }
+.slot .s { font-size: 0.8rem; color: var(--muted); }
+.slot.sel { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent) inset; }
+.slot.done .s { color: var(--ok); font-weight: 700; }
+.slot.faellig { border-color: var(--warn); }
+.slot.faellig .s { color: var(--fg); font-weight: 700; }
+.slot.versaeumt { border-color: var(--bad); background: var(--bad-bg); }
+.slot.versaeumt .s { color: var(--bad); font-weight: 700; }
+@media (max-width: 520px) { .slot .t { font-size: 1.05rem; } .slot { padding: 8px 6px; } }
+
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 18px; display: grid; gap: 16px; }
+.card-head { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; align-items: baseline; }
+.areas { display: grid; gap: 14px; }
+.area { display: grid; gap: 8px; }
+.area h3 { padding-bottom: 4px; border-bottom: 1px solid var(--line); }
+.row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 12px; align-items: center; }
+.row .lbl { font-weight: 700; }
+.choices { display: flex; gap: 6px; }
+.choice { width: 52px; height: 44px; border-radius: 10px; border: 2px solid var(--line); background: var(--surface); color: var(--idle); font-size: 1.3rem; font-weight: 700; display: grid; place-items: center; }
+.choice[data-s="g"][aria-pressed="true"] { background: var(--ok); border-color: var(--ok); color: #fff; }
+.choice[data-s="y"][aria-pressed="true"] { background: var(--warn); border-color: var(--warn); color: #1d1600; }
+.choice[data-s="r"][aria-pressed="true"] { background: var(--bad); border-color: var(--bad); color: #fff; }
+.choice[data-s="g"][aria-pressed="false"]:hover { border-color: var(--ok); color: var(--ok); }
+.choice[data-s="y"][aria-pressed="false"]:hover { border-color: var(--warn); color: var(--warn); }
+.choice[data-s="r"][aria-pressed="false"]:hover { border-color: var(--bad); color: var(--bad); }
+.comment { grid-column: 1 / -1; display: grid; gap: 4px; }
+.comment textarea { width: 100%; min-height: 64px; resize: vertical; border: 2px solid var(--bad); border-radius: 10px; padding: 8px 10px; font: inherit; background: var(--surface); color: var(--fg); }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 0.85rem; color: var(--muted); }
+.legend span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; vertical-align: 0; }
+.legend .lg::before { background: var(--ok); } .legend .ly::before { background: var(--warn); } .legend .lr::before { background: var(--bad); }
+
+.flush { border: 2px solid var(--accent); border-radius: 12px; padding: 12px 14px; display: flex; gap: 12px; align-items: flex-start; }
+.flush input { width: 24px; height: 24px; margin: 2px 0 0; flex: none; accent-color: var(--accent); }
+.flush label { font-weight: 700; }
+
+.submit-row { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; }
+.who { display: flex; gap: 8px; align-items: center; }
+.who input { width: 9rem; border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; font: inherit; background: var(--surface); color: var(--fg); }
+.btn-primary { background: var(--accent); color: var(--accent-fg); border: 0; border-radius: 10px; padding: 12px 20px; font-family: var(--font-display); font-weight: 800; font-size: 1rem; }
+.btn-primary:disabled { opacity: 0.45; cursor: not-allowed; }
+.hint { font-size: 0.85rem; color: var(--muted); }
+
+.done-view { display: grid; gap: 10px; }
+.items { display: grid; gap: 6px; }
+.item { display: flex; gap: 10px; align-items: baseline; }
+.dot { width: 12px; height: 12px; border-radius: 50%; flex: none; display: inline-block; background: var(--idle); transform: translateY(1px); }
+.dot.g { background: var(--ok); } .dot.y { background: var(--warn); } .dot.r { background: var(--bad); }
+.item .c { color: var(--bad); }
+
+.hist-wrap { overflow-x: auto; }
+table.hist { border-collapse: collapse; width: 100%; min-width: 340px; font-variant-numeric: tabular-nums; }
+.hist th, .hist td { padding: 7px 6px; text-align: center; border-bottom: 1px solid var(--line); }
+.hist th:first-child, .hist td:first-child { text-align: left; white-space: nowrap; }
+.hist th { font-size: 0.8rem; color: var(--muted); font-weight: 700; letter-spacing: 0.03em; }
+.cellbtn { background: none; border: 0; padding: 4px 8px; border-radius: 8px; color: var(--fg); }
+.cellbtn:hover { background: var(--bg); }
+.cellbtn .dot { width: 16px; height: 16px; }
+.daybtn { text-decoration: underline; text-underline-offset: 3px; padding: 4px 0; text-align: left; font-variant-numeric: tabular-nums; }
+table.hist { table-layout: fixed; }
+.hist th:first-child { width: 30%; }
+.hist td.detailcell, .hist td.detailcell * { white-space: normal; overflow-wrap: anywhere; }
+.hist td.detailcell { text-align: left; background: var(--bg); padding: 12px; border-radius: 0 0 10px 10px; }
+.hist tr.detailrow + tr td, .hist tr:has(+ tr.detailrow) td { border-bottom-color: transparent; }
+.miss { color: var(--bad); font-size: 0.8rem; font-weight: 700; }
+.future { color: var(--idle); }
+.issues { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.issues li { border-left: 4px solid var(--bad); padding: 6px 10px; background: var(--bad-bg); border-radius: 0 8px 8px 0; }
+.issues li.fix { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 12px; align-items: start; padding: 10px 12px; }
+.issues li.fix.ok { border-left-color: var(--ok); background: var(--ok-bg); }
+.issues li.fix.ok .ftxt { color: var(--muted); }
+.fixbox { width: 28px; height: 28px; margin: 0; accent-color: var(--ok); cursor: pointer; }
+.fixdone { width: 28px; height: 28px; border-radius: 6px; background: var(--ok); color: #fff; display: grid; place-items: center; font-weight: 700; font-size: 1.1rem; }
+.fixmeta { font-size: 0.85rem; color: var(--ok); font-weight: 700; }
+.fixform { grid-column: 2; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 4px; }
+.fixform input { width: 8rem; border: 2px solid var(--ok); border-radius: 8px; padding: 8px 10px; font: inherit; background: var(--surface); color: var(--fg); }
+.btn-ok { background: var(--ok); color: #fff; border: 0; border-radius: 8px; padding: 9px 14px; font-weight: 700; }
+.btn-ok:disabled { opacity: 0.45; cursor: not-allowed; }
+.linkbtn { background: none; border: 0; padding: 0; color: var(--muted); text-decoration: underline; font-size: 0.8rem; }
+.testbar { background: repeating-linear-gradient(135deg, var(--warn-bg) 0 14px, var(--surface) 14px 28px); border: 2px dashed var(--warn); border-radius: 12px; padding: 12px 14px; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }
+#testBtn[aria-pressed="true"] { background: var(--warn); border-color: var(--warn); color: #1d1600; font-weight: 700; }
+.cols { display: grid; gap: 24px; min-width: 0; }
+.col { display: grid; gap: 24px; align-content: start; min-width: 0; }
+/* iPad quer und größere Bildschirme: Checkliste links, Mängel und Verlauf rechts, größere Tippflächen */
+@media (min-width: 900px) {
+  .wrap { max-width: 1320px; gap: 18px; padding-block: 18px 32px; }
+  .cols { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); align-items: start; }
+  .slot { padding: 12px 14px; }
+  .slot .t { font-size: 1.5rem; }
+  .slot .s { font-size: 0.9rem; }
+  .areas { grid-template-columns: 1fr; }
+  .choice { width: 68px; height: 54px; font-size: 1.5rem; }
+  .row .lbl { font-size: 1.1rem; }
+  .btn-primary { padding: 14px 26px; font-size: 1.1rem; }
+  .btn-ghost.small { font-size: 0.95rem; padding: 10px 14px; }
+  .hist th, .hist td { padding: 9px 6px; }
+  .cellbtn { padding: 8px 12px; }
+}
+@media (min-width: 900px) {
+  .areas { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 22px; }
+  .area { align-content: start; }
+  .areas .row { grid-template-columns: 1fr; gap: 6px; }
+  .areas .choices { width: 100%; }
+  .areas .choice { width: auto; flex: 1; }
+}
+.report { margin: 0; white-space: pre-wrap; font-family: var(--font-body); font-size: 0.9rem; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 12px; max-height: 320px; overflow: auto; }
+#reportSec.ready { border: 2px solid var(--accent); }
+[hidden] { display: none !important; }
+@media (max-width: 480px) {
+  .slots { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  table.hist { min-width: 0; }
+  .hist th, .hist td { padding: 7px 2px; }
+  .hist th:first-child, .hist td:first-child { font-size: 0.85rem; }
+  .cellbtn { padding: 4px; }
+  header { align-items: start; }
+  .choice { width: 56px; height: 48px; }
+}
+.copygrid { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px 12px; align-items: center; border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
+.copygrid > * { min-width: 0; overflow-wrap: anywhere; }
+.openissue { grid-column: 1 / -1; display: grid; gap: 6px; border-left: 4px solid var(--bad); background: var(--bad-bg); border-radius: 0 8px 8px 0; padding: 8px 10px; font-size: 0.9rem; }
+.on-bad { background: var(--bad); border-color: var(--bad); color: #fff; font-weight: 700; }
+.on-ok { background: var(--ok); border-color: var(--ok); color: #fff; font-weight: 700; }
+.loginwrap { min-height: 100vh; display: grid; place-items: center; padding: 16px; }
+.logincard { width: min(420px, 100%); }
+.logincard input { border: 1px solid var(--line); border-radius: 8px; padding: 12px; font: inherit; background: var(--surface); color: var(--fg); }
+.who-switch { display: flex; gap: 8px; }
+.who-switch button { flex: 1; padding: 12px; }
+.who-switch button.on { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); font-weight: 700; }
+.toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(20px + env(safe-area-inset-bottom, 0px)); background: var(--fg); color: var(--bg); padding: 10px 16px; border-radius: 10px; font-weight: 700; z-index: 20; }
+</style>
+
+<div id="login" class="loginwrap" hidden>
+  <form class="card logincard" id="loginForm">
+    <h1>Toilettencheck</h1>
+    <div class="who-switch" role="group" aria-label="Anmelden als">
+      <button type="button" class="btn-ghost on" data-who="team">Mitarbeiter</button>
+      <button type="button" class="btn-ghost" data-who="inhaber">Inhaber</button>
+    </div>
+    <label class="small muted" for="pw">Passwort</label>
+    <input id="pw" type="password" autocomplete="current-password" required>
+    <button class="btn-primary" type="submit" id="loginBtn">Anmelden</button>
+    <div class="hint" id="loginMsg"></div>
+  </form>
+</div>
+<div class="wrap" id="app" hidden>
+  <header>
+    <div>
+      <h1>Toilettencheck</h1>
+      <div class="muted" id="today">&nbsp;</div>
+    </div>
+    <div style="text-align:right">
+      <div class="clock" id="clock">--:--</div>
+      <div class="tools">
+        <button class="btn-ghost small" id="testBtn" type="button" aria-pressed="false" hidden>Testmodus: aus</button>
+        <button class="btn-ghost small" id="notifyBtn" type="button">Erinnerungen einschalten</button>
+        <button class="btn-ghost small" id="logoutBtn" type="button">Abmelden</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="testbar" id="testbar" hidden>
+    <div><strong>Testmodus aktiv.</strong> Alle Prüfzeiten sind sofort ausfüllbar. Test-Checks werden getrennt gespeichert und zählen nicht als echte Checks. Erinnerungen sind pausiert.</div>
+    <button class="btn-ghost small" id="clearTest" type="button">Testdaten löschen</button>
+  </div>
+
+  <div id="banner" hidden></div>
+
+  <section aria-label="Prüfzeiten heute">
+    <div class="slots" id="slots"></div>
+  </section>
+
+  <div class="cols">
+  <div class="col">
+  <section class="card" id="checkCard" aria-live="polite"></section>
+  <section class="card" id="reportSec" hidden>
+    <div class="card-head">
+      <h2>Tagesbericht (Pflicht)</h2>
+      <span class="small muted" id="reportState"></span>
+    </div>
+    <p style="margin:0" id="reportInfo"></p>
+    <div id="reportActive" style="display:grid;gap:16px">
+    <pre class="report" id="reportText"></pre>
+    <div class="tools">
+      <a class="btn-primary" id="mailLink" href="#" target="_blank" rel="noopener" style="text-decoration:none">1. In Mail öffnen</a>
+      <span class="hint">Öffnet sich Apple Mail nicht, die drei Teile unten kopieren und in eine neue Mail einfügen.</span>
+    </div>
+    <div class="copygrid">
+      <span class="small muted">An</span><strong id="mailToTxt"></strong><button class="btn-ghost small" type="button" data-copy="to">Kopieren</button>
+      <span class="small muted">Betreff</span><span id="subjTxt"></span><button class="btn-ghost small" type="button" data-copy="subj">Kopieren</button>
+      <span class="small muted">Text</span><span class="muted small">Bericht oben</span><button class="btn-ghost small" type="button" data-copy="body">Kopieren</button>
+    </div>
+    <div class="tools">
+      <button class="btn-primary" id="confirmSent" type="button" disabled>2. Bericht ist gesendet</button>
+      <span class="hint" id="confirmHint">Erst nach dem Senden bestätigen.</span>
+    </div>
+    </div>
+  </section>
+  </div>
+  <div class="col">
+
+  <section class="card">
+    <div class="card-head">
+      <h2>Mängel (letzte 7 Tage)</h2>
+      <span class="small muted" id="issueCount"></span>
+    </div>
+    <p class="small muted" style="margin:0">Behobenen Mangel abhaken und Kürzel eintragen.</p>
+    <ul class="issues" id="issues"></ul>
+  </section>
+
+  <section class="card">
+    <div class="card-head">
+      <h2>Verlauf</h2>
+      <span class="small muted">Letzte 14 Tage · Tag, Punkt oder Alarm antippen für Details</span>
+    </div>
+    <div class="hist-wrap"><table class="hist" id="hist"></table></div>
+    <div id="detail" hidden></div>
+  </section>
+  </div>
+  </div>
+
+  <p class="small muted" id="storeInfo">Daten werden geladen …</p>
+</div>
+<div class="toast" id="toast" hidden></div>
+
+<script src="js/firebase-app-compat.js"></script>
+<script src="js/firebase-auth-compat.js"></script>
+<script src="js/firebase-firestore-compat.js"></script>
+<script>
+(function () {
+  const SLOTS = [
+    { id: "1130", t: "11:30", m: 690 },
+    { id: "1600", t: "16:00", m: 960 },
+    { id: "2000", t: "20:00", m: 1200 },
+    { id: "2300", t: "23:00", m: 1380, final: true },
+  ];
+  const AREAS = [
+    { id: "damen", n: "Damen-WC" },
+    { id: "herren", n: "Herren-WC" },
+    { id: "bhw", n: "Behinderten-WC" },
+  ];
+  const PARTS = [
+    { id: "kabinen", n: "Kabinen" },
+    { id: "waschplatz", n: "Waschplatz" },
+  ];
+  const ITEMS = [];
+  AREAS.forEach(a => PARTS.forEach(p => ITEMS.push({ key: a.id + "_" + p.id, area: a, part: p })));
+  const LABEL = { g: "In Ordnung", y: "Verschmutzt / Papier fehlte, sofort behoben", r: "Mangel" };
+  const WINDOW = 30; // Minuten nach der Prüfzeit
+  const BEFORE = 30; // Minuten vor der Prüfzeit
+
+  const $ = id => document.getElementById(id);
+  function h(tag, attrs, ...kids) {
+    const el = document.createElement(tag);
+    if (attrs) for (const k in attrs) {
+      if (k === "class") el.className = attrs[k];
+      else if (k.startsWith("on")) el.addEventListener(k.slice(2), attrs[k]);
+      else if (attrs[k] !== false && attrs[k] != null) el.setAttribute(k, attrs[k]);
+    }
+    kids.flat().forEach(c => { if (c != null && c !== false) el.append(c instanceof Node ? c : String(c)); });
+    return el;
+  }
+  const pad = n => String(n).padStart(2, "0");
+  const fmtMin = m => pad(Math.floor(m / 60) % 24) + ":" + pad(m % 60);
+  const dateKey = d => d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate());
+  const fmtDay = key => { const [y, m, d] = key.split("-").map(Number); return new Date(y, m - 1, d).toLocaleDateString("de-DE", { weekday: "short", day: "2-digit", month: "2-digit" }); };
+  const fmtTime = iso => new Date(iso).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
+  const lsGet = (k, f) => { try { const v = localStorage.getItem(k); return v == null ? f : JSON.parse(v); } catch (e) { return f; } };
+  const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
+
+  // ---- state ----
+  let checks = {};          // "YYYY-MM-DD_slot" -> doc (aktive Ansicht)
+  let realChecks = {}, testChecks = {};
+  // Mitarbeiter-Version: Link mit #mitarbeiter blendet den Testmodus komplett aus.
+  // Testmodus nur für den Inhaber der App und nicht mit dem #mitarbeiter-Link.
+  let STAFF = true; // wird nach der Anmeldung gesetzt
+  let OWNER = false; // wird nach dem Laden geprüft; bis dahin kein Testmodus
+  
+  let testMode = false;
+  let db = null;
+  let mode = "loading";     // loading | db | local
+  let selected = null;      // slot id
+  let redo = false;
+  let draft = {};           // key -> {s, c}
+  let draftFix = {};        // key -> true: offener Mangel wird beim Speichern als behoben markiert
+  let flushed = false;
+  let urinal = false;
+  let whoDraft = ""; // Kürzel: Pflicht, wird bei jedem Check neu eingegeben
+  // Montags beim Endcheck: Urinale entkalken (im Testmodus immer, damit es testbar ist)
+  const isMonday = day => { const [y, m, d] = day.split("-").map(Number); return new Date(y, m - 1, d).getDay() === 1; };
+  const needsUrinal = (slot, day) => !!slot.final && (isMonday(day) || testMode);
+  let detailKey = null;
+  const notified = new Set();
+
+  function worst(doc) {
+    const v = Object.values(doc.items || {}).map(i => i.s);
+    return v.includes("r") ? "r" : v.includes("y") ? "y" : "g";
+  }
+  // Betriebstag: von 0:00 bis 0:59 Uhr zählt noch zum Vortag (23:00-Endcheck ist bis 0:30 Uhr offen).
+  const LATE_H = 1;
+  function nowMin(d) { return (d.getHours() < LATE_H ? 1440 : 0) + d.getHours() * 60 + d.getMinutes(); }
+  function opDay(d) { const x = new Date(d); if (x.getHours() < LATE_H) x.setDate(x.getDate() - 1); return dateKey(x); }
+  const winEnd = s => s.m + (s.final ? 90 : WINDOW); // 23:00-Check bis 0:30 Uhr
+  function slotState(day, slot, now) {
+    if (checks[day + "_" + slot.id]) return "done";
+    if (testMode && day === opDay(now)) return "faellig";
+    const today = opDay(now);
+    if (day < today) return "versaeumt";
+    if (day > today) return "offen";
+    const nm = nowMin(now);
+    if (nm < slot.m - BEFORE) return "offen";
+    if (nm < winEnd(slot)) return "faellig";
+    return "versaeumt";
+  }
+  const STATE_TXT = { done: "erledigt", offen: "noch nicht offen", faellig: "jetzt fällig", versaeumt: "versäumt" };
+  function minsLeft(slot, now) { return winEnd(slot) - nowMin(now); }
+
+  function defaultSlot(now) {
+    const day = opDay(now);
+    const open = SLOTS.find(s => slotState(day, s, now) === "faellig");
+    if (open) return open.id;
+    const next = SLOTS.find(s => slotState(day, s, now) === "offen");
+    return (next || SLOTS[SLOTS.length - 1]).id;
+  }
+
+  // ---- render ----
+  function renderClock() {
+    const now = new Date();
+    $("clock").textContent = pad(now.getHours()) + ":" + pad(now.getMinutes());
+    $("today").textContent = now.toLocaleDateString("de-DE", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+  }
+
+  function renderSlots() {
+    const now = new Date(), day = opDay(now);
+    const box = $("slots"); box.replaceChildren();
+    SLOTS.forEach(s => {
+      const st = slotState(day, s, now);
+      const doc = checks[day + "_" + s.id];
+      const rs = null; // Tagesbericht kommt automatisch vom iMac
+      const sub = st === "done" ? "erledigt " + fmtTime(doc.doneAt) + (rs === "gesendet" ? " · Bericht gesendet" : rs === "versaeumt" ? " · ALARM: kein Bericht" : rs === "offen" ? " · Bericht fehlt" : "") : st === "faellig" && testMode ? "Test: offen" : st === "faellig" ? "fällig, noch " + minsLeft(s, now) + " Min" : st === "versaeumt" ? "ALARM: versäumt" : "ab " + fmtMin(s.m - BEFORE);
+      box.append(h("button", {
+        type: "button", class: "slot " + st + (selected === s.id ? " sel" : ""), "aria-pressed": selected === s.id ? "true" : "false",
+        onclick: () => { selected = s.id; redo = false; draft = {}; draftFix = {}; flushed = false; urinal = false; renderAll(); }
+      }, h("span", { class: "t" }, s.t), h("span", { class: "s" }, s.final ? sub + " · Endcheck" : sub)));
+    });
+  }
+
+  const b0 = () => $("banner");
+  function renderBanner() {
+    const now = new Date(), day = opDay(now);
+    $("testbar").hidden = !testMode;
+    $("testBtn").hidden = STAFF || !OWNER;
+    $("testBtn").textContent = testMode ? "Testmodus: an" : "Testmodus: aus";
+    $("testBtn").setAttribute("aria-pressed", testMode ? "true" : "false");
+    if (testMode) { b0().hidden = true; return; }
+    const missed = SLOTS.filter(s => slotState(day, s, now) === "versaeumt");
+    const due = SLOTS.find(s => slotState(day, s, now) === "faellig");
+    const b = $("banner");
+    const parts = [];
+    if (missed.length) parts.push(h("div", { class: "banner" },
+      h("div", null, h("strong", null, "Alarm: Check versäumt"),
+        h("div", null, missed.map(s => s.t + " Uhr").join(", ") + " wurde nicht im Zeitfenster durchgeführt und ist gesperrt."))));
+    if (due) parts.push(h("div", { class: "banner due" },
+      h("div", null, h("strong", null, "Jetzt fällig: Check " + due.t + " Uhr"),
+        h("div", null, "Noch " + minsLeft(due, now) + " Minuten, danach wird der Check gesperrt und als versäumt gemeldet."),
+        due.final ? h("div", { class: "small" }, "Endcheck: alle Becken und Toiletten einmal durchspülen.") : null),
+      h("button", { type: "button", class: "btn-primary", onclick: () => { selected = due.id; redo = false; draft = {}; draftFix = {}; flushed = false; urinal = false; renderAll(); $("checkCard").scrollIntoView({ behavior: "smooth", block: "start" }); } }, "Check starten")));
+    const rsB = "aus"; // Tagesbericht kommt automatisch vom iMac
+    if (rsB === "versaeumt" && checks[day + "_" + FINAL.id]) parts.push(h("div", { class: "banner" },
+      h("div", null, h("strong", null, "Alarm: Tagesbericht nicht gesendet"),
+        h("div", null, "Der Tagesbericht musste bis " + fmtMin(winEnd(FINAL)) + " Uhr gesendet werden."))));
+    if (rsB === "offen") parts.push(h("div", { class: "banner due" },
+      h("div", null, h("strong", null, "Jetzt Tagesbericht senden"),
+        h("div", null, testMode ? "Testmodus" : "Noch " + minsLeft(FINAL, now) + " Minuten, danach wird Alarm gemeldet.")),
+      h("button", { type: "button", class: "btn-primary", onclick: () => $("reportSec").scrollIntoView({ behavior: "smooth", block: "start" }) }, "Zum Bericht")));
+    if (!parts.length) { b.hidden = true; b.replaceChildren(); return; }
+    b.className = ""; b.style.display = "grid"; b.style.gap = "10px";
+    b.replaceChildren(...parts);
+    b.hidden = false;
+  }
+
+  // Offene Mängel, bei denen weder "Noch vorhanden" noch "Behoben" gewählt wurde (Pflicht, kein Überspringen).
+  function undecidedOpen(slot) {
+    const cur = opDay(new Date()) + "_" + slot.id;
+    return ITEMS.filter(it => openGroupFor(it.key, cur) && !draftFix[it.key] && !(draft[it.key] && draft[it.key].s === "r"));
+  }
+  function canSubmit(slot) {
+    if (undecidedOpen(slot).length) return false;
+    for (const it of ITEMS) {
+      const d = draft[it.key];
+      if (!d || !d.s) return false;
+      if (d.s === "r" && !(d.c || "").trim()) return false;
+    }
+    if (slot.final && !flushed) return false;
+    if (needsUrinal(slot, opDay(new Date())) && !urinal) return false;
+    if (!whoDraft.trim()) return false;
+    if (slotState(opDay(new Date()), slot, new Date()) === "versaeumt" || (!checks[opDay(new Date()) + "_" + slot.id] && slotState(opDay(new Date()), slot, new Date()) !== "faellig")) return false;
+    return mode !== "loading";
+  }
+  function missingHint(slot) {
+    const open = ITEMS.filter(it => !draft[it.key] || !draft[it.key].s).length;
+    const noC = ITEMS.filter(it => draft[it.key] && draft[it.key].s === "r" && !(draft[it.key].c || "").trim()).length;
+    const parts = [];
+    if (open) parts.push(open + " Bereich" + (open > 1 ? "e" : "") + " noch ohne Bewertung");
+    if (noC) parts.push("Kommentar für Mangel fehlt");
+    if (slot.final && !flushed) parts.push("Durchspülen bestätigen");
+    if (needsUrinal(slot, opDay(new Date())) && !urinal) parts.push("Urinale bestätigen");
+    if (!whoDraft.trim()) parts.push("Kürzel eintragen");
+    const und = undecidedOpen(slot);
+    if (und.length) parts.unshift("Offenen Mangel bestätigen: " + und.map(it => it.area.n + " " + it.part.n).join(", ") + " (Noch vorhanden oder Behoben)");
+    return parts.join(" · ");
+  }
+
+  function renderCheck() {
+    const card = $("checkCard");
+    const now = new Date(), day = opDay(now);
+    const slot = SLOTS.find(s => s.id === selected);
+    const key = day + "_" + slot.id;
+    const existing = checks[key];
+    card.replaceChildren();
+
+    const head = h("div", { class: "card-head" },
+      h("h2", null, (slot.final ? "Endcheck " : "Check ") + slot.t + " Uhr"),
+      h("span", { class: "small muted" }, existing && !redo ? "Erledigt um " + fmtTime(existing.doneAt) + (existing.by ? " von " + existing.by : "") : STATE_TXT[slotState(day, slot, now)]));
+    card.append(head);
+
+    if (existing && !redo) {
+      const open = testMode || nowMin(now) < winEnd(slot);
+      card.append(detailView(existing),
+        !open ? null : h("div", null, h("button", { type: "button", class: "btn-ghost", onclick: () => {
+          redo = true; draft = JSON.parse(JSON.stringify(existing.items || {})); flushed = !!existing.flushed; urinal = !!existing.urinal; whoDraft = existing.by || ""; renderCheck();
+        } }, "Check korrigieren")));
+      return;
+    }
+
+    const st = slotState(day, slot, now);
+    if (st === "versaeumt" || st === "offen") {
+      card.append(h("div", { class: st === "versaeumt" ? "banner" : "banner due" }, h("div", null,
+        h("strong", null, st === "versaeumt" ? "Gesperrt: Check versäumt" : "Noch nicht freigegeben"),
+        h("div", null, st === "versaeumt"
+          ? "Dieser Check konnte nur zwischen " + fmtMin(slot.m - BEFORE) + " und " + fmtMin(winEnd(slot)) + " Uhr ausgefüllt werden. Der Alarm bleibt im Verlauf sichtbar."
+          : "Der Check kann von " + fmtMin(slot.m - BEFORE) + " bis " + fmtMin(winEnd(slot)) + " Uhr ausgefüllt werden."))));
+      return;
+    }
+    if (!redo && !testMode) head.lastChild.textContent = "noch " + minsLeft(slot, now) + " Min bis " + fmtMin(winEnd(slot)) + " Uhr";
+    card.append(h("div", { class: "legend" },
+      h("span", { class: "lg" }, "✓ grün: in Ordnung"),
+      h("span", { class: "ly" }, "✓ gelb: verschmutzt oder Papier fehlte, sofort behoben"),
+      h("span", { class: "lr" }, "✕ rot: Mangel, bitte beschreiben")));
+
+    const areas = h("div", { class: "areas" });
+    AREAS.forEach(a => {
+      const box = h("div", { class: "area" }, h("h3", null, a.n));
+      PARTS.forEach(p => {
+        const k = a.id + "_" + p.id;
+        const d = draft[k] || {};
+        const row = h("div", { class: "row" }, h("span", { class: "lbl" }, p.n));
+        const choices = h("div", { class: "choices", role: "group", "aria-label": a.n + " " + p.n });
+        [["g", "✓"], ["y", "✓"], ["r", "✕"]].forEach(([s, sym]) => {
+          choices.append(h("button", { type: "button", class: "choice", "data-s": s, "aria-pressed": d.s === s ? "true" : "false", title: LABEL[s], "aria-label": LABEL[s],
+            onclick: () => {
+              draft[k] = Object.assign({}, draft[k], { s });
+              renderCheck();
+              if (s === "r") { const ta = document.getElementById("c_" + k); if (ta) ta.focus(); }
+            } }, sym));
+        });
+        row.append(choices);
+        const og = openGroupFor(k, day + "_" + slot.id);
+        if (og) {
+          const still = d.s === "r" && (d.c || "") === (og.c || "");
+          row.append(h("div", { class: "openissue" },
+            h("div", null, h("strong", null, "Offener Mangel"), (!still && !draftFix[k] && !(d.s === "r")) ? h("span", { class: "small", style: "font-weight:700" }, " · Pflicht: bitte wählen") : null, " seit " + fmtDay(og.d.date) + (og.count > 1 ? " (" + og.count + "× festgestellt)" : "") + ": ", h("span", null, og.c || "")),
+            h("div", { class: "tools" },
+              h("button", { type: "button", class: "btn-ghost small" + (still ? " on-bad" : ""), "aria-pressed": still ? "true" : "false", onclick: () => { draft[k] = { s: "r", c: og.c || "" }; delete draftFix[k]; renderCheck(); } }, "Noch vorhanden"),
+              h("button", { type: "button", class: "btn-ghost small" + (draftFix[k] ? " on-ok" : ""), "aria-pressed": draftFix[k] ? "true" : "false", onclick: () => { draftFix[k] = true; if (draft[k] && draft[k].s === "r") draft[k] = {}; renderCheck(); } }, "Behoben")),
+            draftFix[k] ? h("div", { class: "small", style: "color:var(--ok)" }, "Wird beim Abschließen als behoben markiert. Bitte den Bereich jetzt normal bewerten.") : null));
+        }
+        if (d.s === "r") {
+          const ta = h("textarea", { id: "c_" + k, placeholder: "z. B. Seife leer, Spülung defekt, Handtrockner aus …", required: "required" });
+          ta.value = d.c || "";
+          ta.addEventListener("input", () => { draft[k].c = ta.value; updateSubmit(); });
+          row.append(h("div", { class: "comment" }, h("label", { for: "c_" + k, class: "small" }, "Was ist defekt oder fehlt? (Pflichtfeld)"), ta));
+        }
+        box.append(row);
+      });
+      areas.append(box);
+    });
+    card.append(areas);
+
+    if (slot.final) {
+      const cb = h("input", { type: "checkbox", id: "flushChk" });
+      cb.checked = flushed;
+      cb.addEventListener("change", () => { flushed = cb.checked; updateSubmit(); });
+      card.append(h("div", { class: "flush" }, cb, h("div", null,
+        h("label", { for: "flushChk" }, "Alle Becken und Toiletten einmal durchgespült"),
+        h("div", { class: "small muted" }, "Damen, Herren und Behinderten-WC: jede Toilette, jedes Urinal und jedes Waschbecken einmal spülen bzw. Wasser laufen lassen."))));
+    }
+    if (needsUrinal(slot, day)) {
+      const cu = h("input", { type: "checkbox", id: "urinalChk" });
+      cu.checked = urinal;
+      cu.addEventListener("change", () => { urinal = cu.checked; updateSubmit(); });
+      card.append(h("div", { class: "flush" }, cu, h("div", null,
+        h("label", { for: "urinalChk" }, "Montag: Alle Urinale im Herren-WC mit Kalk- und Urinstein-Killer behandelt oder Tab eingelegt"),
+        h("div", { class: "small muted" }, "Kalk- und Urinstein-Killer sowie Tabs sind im Büro vorrätig." + (isMonday(day) ? "" : " (Im Testmodus immer angezeigt.)")))));
+    }
+
+    const who = h("input", { id: "whoInput", type: "text", maxlength: "24", placeholder: "Kürzel", autocomplete: "off" });
+    who.value = whoDraft;
+    who.required = true;
+    who.addEventListener("input", () => { whoDraft = who.value; updateSubmit(); });
+    const btn = h("button", { type: "button", class: "btn-primary", id: "submitBtn", onclick: () => submit(slot, day) }, redo ? "Korrektur speichern" : "Check abschließen");
+    card.append(h("div", { class: "submit-row" },
+      h("div", { class: "who" }, h("label", { for: "whoInput", class: "small muted" }, "Kürzel (Pflicht)"), who),
+      h("div", { style: "display:grid;gap:4px;justify-items:end" }, btn, h("span", { class: "hint", id: "hint" }))));
+    updateSubmit();
+  }
+  function updateSubmit() {
+    const slot = SLOTS.find(s => s.id === selected);
+    const btn = $("submitBtn"); if (!btn) return;
+    btn.disabled = !canSubmit(slot);
+    $("hint").textContent = mode === "loading" ? "Speicher wird verbunden …" : missingHint(slot);
+    const now = new Date();
+    if (slotState(opDay(now), slot, now) === "versaeumt" || (!testMode && nowMin(now) >= winEnd(slot))) $("hint").textContent = "Zeitfenster abgelaufen";
+  }
+
+  function detailView(doc) {
+    const list = h("div", { class: "items" });
+    ITEMS.forEach(it => {
+      const v = (doc.items || {})[it.key] || {};
+      list.append(h("div", { class: "item" }, h("span", { class: "dot " + (v.s || "") }),
+        h("div", null, h("strong", null, it.area.n + ", " + it.part.n + ": "), LABEL[v.s] || "keine Angabe",
+          v.s === "r" && v.c ? h("div", { class: "c" }, v.c) : null)));
+    });
+    const slot = SLOTS.find(s => s.id === doc.slot);
+    return h("div", { class: "done-view" }, list,
+      slot && slot.final ? h("div", { class: "item" }, h("span", { class: "dot " + (doc.flushed ? "g" : "r") }), h("span", null, doc.flushed ? "Alle Becken und Toiletten durchgespült" : "Durchspülen nicht bestätigt")) : null,
+      slot && slot.final && (doc.urinal || isMonday(doc.date)) ? h("div", { class: "item" }, h("span", { class: "dot " + (doc.urinal ? "g" : "r") }), h("span", null, doc.urinal ? "Urinale mit Kalk-/Urinstein-Killer bzw. Tab behandelt" : "Urinal-Behandlung (Montag) nicht bestätigt")) : null);
+  }
+
+  function issueGroups(docs, fixMap) {
+    // Gleicher Bereich, noch nicht behoben, erneut als Mangel notiert = derselbe Mangel (wird nur aktualisiert).
+    const fx = fixMap || activeFixes();
+    const groups = [];
+    const asc = (docs || Object.values(checks)).slice().sort((a, b) => (a.doneAt || "").localeCompare(b.doneAt || ""));
+    ITEMS.forEach(it => {
+      let cur = null;
+      asc.forEach(d => {
+        const v = (d.items || {})[it.key];
+        if (!v || v.s !== "r") return;
+        const fk = d.date + "_" + d.slot + "__" + it.key;
+        const closed = cur && cur.fix && (cur.fix.at || "") <= (d.doneAt || "");
+        if (cur && !closed) {
+          cur.count++; cur.last = d; cur.c = v.c || cur.c; cur.fks.push(fk);
+          if (!cur.fix && fx[fk]) { cur.fix = fx[fk]; cur.fixFk = fk; }
+        } else {
+          cur = { d, it, c: v.c, fk, fks: [fk], count: 1, last: d, fix: fx[fk] || null, fixFk: fx[fk] ? fk : null };
+          groups.push(cur);
+        }
+      });
+    });
+    return groups;
+  }
+  function openGroupFor(key, curCheck) {
+    // Im Testmodus zählen die echten offenen Mängel mit, damit man den Ablauf ausprobieren kann (gespeichert wird nur in Testdaten).
+    const groups = testMode
+      ? issueGroups(Object.values(realChecks).concat(Object.values(testChecks)), Object.assign({}, realFixes, testFixes))
+      : issueGroups();
+    return groups.find(g => g.it.key === key && !g.fix && !(g.fks.length === 1 && g.fks[0] === curCheck + "__" + key)) || null;
+  }
+  function renderIssues() {
+    try { renderReport(); } catch (e) {}
+    const ul = $("issues"); ul.replaceChildren();
+    const since = new Date(); since.setDate(since.getDate() - 6);
+    const from = dateKey(since);
+    const groups = issueGroups();
+    const fx = activeFixes();
+    const rows = groups.filter(g => g.last.date >= from || !g.fix).sort((a, b) => (b.last.doneAt || "").localeCompare(a.last.doneAt || ""));
+    const nOpen = rows.filter(r => !r.fix).length;
+    $("issueCount").textContent = rows.length ? (nOpen ? nOpen + " offen" : "alle erledigt") + (rows.length - nOpen ? " · " + (rows.length - nOpen) + " erledigt" : "") : "";
+    if (!rows.length) { ul.append(h("li", { style: "border-left-color:var(--ok);background:var(--ok-bg)" }, "Keine Mängel gemeldet.")); return; }
+    // offene zuerst, erledigte darunter
+    rows.sort((a, b) => (a.fix ? 1 : 0) - (b.fix ? 1 : 0));
+    const hadFocus = document.activeElement && document.activeElement.id === "fixWho";
+    rows.slice(0, 30).forEach(r => {
+      const f = r.fix;
+      const lastSlot = (SLOTS.find(s => s.id === r.last.slot) || {}).t;
+      const cb = h("input", { type: "checkbox", class: "fixbox", "aria-label": "Mangel als erledigt markieren: " + r.it.area.n + " " + r.it.part.n });
+      cb.checked = !!f || fixOpen === r.fk;
+      cb.disabled = !!f;
+      cb.addEventListener("change", () => { fixOpen = cb.checked ? r.fk : null; fixWho = ""; renderIssues(); const i = $("fixWho"); if (i) i.focus(); });
+      const body = h("div", null,
+        h("strong", null, r.it.area.n + ", " + r.it.part.n), h("span", { class: "small muted" }, " · " + fmtDay(r.d.date) + ", Check " + (SLOTS.find(s => s.id === r.d.slot) || {}).t + (r.d.by ? " · " + r.d.by : "")),
+        h("div", { class: "ftxt" }, r.c || ""),
+        r.count > 1 ? h("div", { class: "small muted" }, r.count + "× festgestellt · zuletzt " + fmtDay(r.last.date) + ", Check " + lastSlot + (r.last.by ? " · " + r.last.by : "")) : null,
+        f ? h("div", { class: "fixmeta" }, "✓ Erledigt " + fmtDay(dateKey(new Date(f.at))) + " " + fmtTime(f.at) + " von " + f.by + " ",
+          h("button", { type: "button", class: "linkbtn", onclick: () => undoFix(r.fixFk) }, "rückgängig")) : null);
+      const li = h("li", { class: "fix" + (f ? " ok" : "") }, f ? h("span", { class: "fixdone", "aria-label": "erledigt" }, "✓") : cb, body);
+      if (!f && fixOpen === r.fk) {
+        const inp = h("input", { id: "fixWho", type: "text", maxlength: "24", placeholder: "Kürzel", autocomplete: "off", "aria-label": "Kürzel" });
+        inp.value = fixWho;
+        const ok = h("button", { type: "button", class: "btn-ok", onclick: () => saveFix(r) }, "Erledigt speichern");
+        ok.disabled = !fixWho.trim();
+        inp.addEventListener("input", () => { fixWho = inp.value; ok.disabled = !fixWho.trim(); });
+        inp.addEventListener("keydown", e => { if (e.key === "Enter" && fixWho.trim()) saveFix(r); });
+        li.append(h("div", { class: "fixform" }, inp, ok,
+          h("button", { type: "button", class: "btn-ghost small", onclick: () => { fixOpen = null; fixWho = ""; renderIssues(); } }, "Abbrechen")));
+      }
+      ul.append(li);
+    });
+    if (hadFocus) { const i = $("fixWho"); if (i) { i.focus(); try { i.setSelectionRange(i.value.length, i.value.length); } catch (e) {} } }
+  }
+
+  // ---- erledigte Mängel ----
+  // Eigene Collection "fixes" (Test: "testfixes"), Dokument-ID = "<Check-ID>__<Bereich>", Felder: check, item, by, at.
+  let realFixes = {}, testFixes = {};
+  let fixOpen = null, fixWho = "";
+  const activeFixes = () => testMode ? testFixes : realFixes;
+  async function saveFix(r) {
+    const who = fixWho.trim().slice(0, 24);
+    if (!who) return;
+    const coll = testMode ? "testfixes" : "fixes";
+    const doc = { check: r.d.date + "_" + r.d.slot, item: r.it.key, by: who, at: new Date().toISOString() };
+    try {
+      if (mode === "db") await db.collection(coll).doc(r.fk).set(doc);
+      else { const all = lsGet("wc-" + coll, {}); all[r.fk] = doc; lsSet("wc-" + coll, all); }
+      activeFixes()[r.fk] = doc;
+      fixOpen = null; fixWho = "";
+      if (document.activeElement) try { document.activeElement.blur(); } catch (e) {}
+      toast("Mangel als erledigt markiert"); renderIssues();
+    } catch (e) { toast("Speichern fehlgeschlagen. Bitte erneut versuchen."); }
+  }
+  async function undoFix(fk) {
+    if (undoFix.armed !== fk) { undoFix.armed = fk; toast("Zum Rückgängigmachen nochmals tippen"); setTimeout(() => { if (undoFix.armed === fk) undoFix.armed = null; }, 4000); return; }
+    undoFix.armed = null;
+    const coll = testMode ? "testfixes" : "fixes";
+    try {
+      if (mode === "db") await db.collection(coll).doc(fk).delete();
+      else { const all = lsGet("wc-" + coll, {}); delete all[fk]; lsSet("wc-" + coll, all); }
+      delete activeFixes()[fk];
+      toast("Wieder als offen markiert"); renderIssues();
+    } catch (e) { toast("Speichern fehlgeschlagen. Bitte erneut versuchen."); }
+  }
+
+  function renderHistory() {
+    const t = $("hist"); t.replaceChildren();
+    const now = new Date();
+    t.append(h("thead", null, h("tr", null, h("th", null, "Tag"), SLOTS.map(s => h("th", null, s.t)))));
+    const body = h("tbody");
+    // Tage vor dem ersten erfassten Check gelten als "vor Nutzungsbeginn", nicht als Alarm.
+    const firstDay = Object.values(checks).reduce((m, d) => d.date < m ? d.date : m, opDay(now));
+    for (let i = 0; i < 14; i++) {
+      const d = new Date(now); if (now.getHours() < LATE_H) d.setDate(d.getDate() - 1); d.setDate(d.getDate() - i);
+      const day = dateKey(d);
+      const dk = "day:" + day;
+      const tr = h("tr", { "data-day": day }, h("td", null, day < firstDay ? (i === 0 ? "Heute" : fmtDay(day))
+        : h("button", { type: "button", class: "cellbtn daybtn", title: "Tagesübersicht " + fmtDay(day), onclick: () => { detailKey = detailKey === dk ? null : dk; renderDetail.scroll = true; renderDetail(); } }, i === 0 ? "Heute" : fmtDay(day))));
+      SLOTS.forEach(s => {
+        const k = day + "_" + s.id, doc = checks[k], st = slotState(day, s, now);
+        let cell;
+        if (doc) cell = h("button", { type: "button", class: "cellbtn", title: "Details " + fmtDay(day) + " " + s.t, onclick: () => { detailKey = detailKey === k ? null : k; renderDetail.scroll = true; renderDetail(); } },
+          h("span", { class: "dot " + worst(doc) }));
+        else if (day < firstDay) cell = h("span", { class: "future" }, "–");
+        else if (st === "versaeumt") cell = h("button", { type: "button", class: "cellbtn miss", title: "Alarm: Details anzeigen", onclick: () => { detailKey = detailKey === dk ? null : dk; renderDetail.scroll = true; renderDetail(); } }, "Alarm");
+        else cell = h("span", { class: "future" }, "·");
+        tr.append(h("td", null, cell));
+      });
+      body.append(tr);
+    }
+    t.append(body);
+    renderDetail();
+  }
+  function dayView(day) {
+    const now = new Date();
+    const list = h("div", { class: "items" });
+    const line = (cls, strong, rest, extra) => list.append(h("div", { class: "item" }, h("span", { class: "dot " + cls }),
+      h("div", null, h("strong", null, strong), rest, extra || null)));
+    SLOTS.forEach(s => {
+      const doc = checks[day + "_" + s.id], st = slotState(day, s, now);
+      const win = fmtMin(s.m - BEFORE) + " bis " + fmtMin(winEnd(s)) + " Uhr";
+      if (!doc) {
+        if (st === "versaeumt") line("r", s.t + " Uhr: ALARM, Check versäumt. ", "Von " + win + " wurde kein Check gespeichert.");
+        else line("", s.t + " Uhr: ", st === "faellig" ? "jetzt offen (" + win + ")" : "noch nicht offen (" + win + ")");
+        return;
+      }
+      const w = worst(doc);
+      const probs = h("div", null);
+      ITEMS.forEach(it => { const v = (doc.items || {})[it.key]; if (!v || v.s === "g") return;
+        probs.append(h("div", { class: v.s === "r" ? "c" : "small" }, (v.s === "r" ? "Mangel " : "Gelb ") + it.area.n + ", " + it.part.n + (v.s === "r" && v.c ? ": " + v.c : v.s === "y" ? " (verschmutzt/Papier, sofort behoben)" : ""))); });
+      if (s.final) {
+        if (!doc.flushed) probs.append(h("div", { class: "c" }, "Durchspülen nicht bestätigt"));
+        if (isMonday(day)) probs.append(h("div", { class: doc.urinal ? "small" : "c" }, doc.urinal ? "Urinale behandelt (Montag)" : "ALARM: Urinale (Montag) nicht behandelt"));
+      }
+      line(w, s.t + " Uhr: ", "erledigt " + fmtTime(doc.doneAt) + (doc.by ? " von " + doc.by : "") + (w === "g" ? ", alles in Ordnung" : ""), probs);
+    });
+    return list;
+  }
+  // Details klappen direkt unter der angetippten Tageszeile im Verlauf auf.
+  function renderDetail() {
+    $("detail").hidden = true;
+    document.querySelectorAll("#hist tr.detailrow").forEach(el => el.remove());
+    if (!detailKey) return;
+    let day, content;
+    const close = h("button", { type: "button", class: "btn-ghost small", onclick: () => { detailKey = null; renderDetail(); } }, "Schließen");
+    if (detailKey.startsWith("day:")) {
+      day = detailKey.slice(4);
+      content = [h("div", { class: "card-head", style: "margin:4px 0 8px" }, h("h3", null, "Tagesübersicht " + fmtDay(day)), close), dayView(day)];
+    } else {
+      const doc = checks[detailKey];
+      if (!doc) { detailKey = null; return; }
+      day = doc.date;
+      const slot = SLOTS.find(s => s.id === doc.slot);
+      content = [h("div", { class: "card-head", style: "margin:4px 0 8px" },
+        h("h3", null, fmtDay(doc.date) + ", Check " + (slot ? slot.t : "") + " · erledigt " + fmtTime(doc.doneAt) + (doc.by ? " von " + doc.by : "")), close), detailView(doc)];
+    }
+    const row = document.querySelector('#hist tr[data-day="' + day + '"]');
+    if (!row) return;
+    const td = h("td", { colspan: String(SLOTS.length + 1), class: "detailcell" }, ...content);
+    const dr = h("tr", { class: "detailrow" }, td);
+    row.after(dr);
+    if (renderDetail.scroll) { renderDetail.scroll = false; try { dr.scrollIntoView({ behavior: "smooth", block: "nearest" }); } catch (e) {} }
+  }
+
+  const ST_TXT = { g: "in Ordnung", y: "verschmutzt/Papier fehlte, sofort behoben", r: "MANGEL" };
+  function buildReport(day) {
+    const now = new Date();
+    const dl = (() => { const [y, m, d] = day.split("-").map(Number); return new Date(y, m - 1, d).toLocaleDateString("de-DE", { weekday: "long", day: "2-digit", month: "2-digit", year: "numeric" }); })();
+    const subject = (testMode ? "[TEST] " : "") + "Toilettencheck Tagesbericht " + dl;
+    let done = 0, nR = 0, nY = 0, alarms = 0;
+    const over = [], reds = [], yellows = [];
+    SLOTS.forEach(s => {
+      const doc = checks[day + "_" + s.id], st = slotState(day, s, now);
+      if (doc) {
+        done++;
+        const w = worst(doc);
+        over.push(s.t + " Uhr: erledigt " + fmtTime(doc.doneAt) + (doc.by ? " (" + doc.by + ")" : "") + " - " + (w === "g" ? "alles in Ordnung" : w === "y" ? "gelb" : "ROT") + (s.final ? ", Durchspülen " + (doc.flushed ? "bestätigt" : "NICHT bestätigt") + (doc.urinal || isMonday(day) ? ", Urinale (Montag) " + (doc.urinal ? "mit Kalk-/Urinstein-Killer bzw. Tab behandelt" : "NICHT behandelt") : "") : ""));
+        ITEMS.forEach(it => { const v = (doc.items || {})[it.key]; if (!v) return;
+          if (v.s === "r") { nR++; reds.push("- " + s.t + " Uhr, " + it.area.n + " " + it.part.n + ": " + (v.c || "")); }
+          if (v.s === "y") { nY++; yellows.push("- " + s.t + " Uhr, " + it.area.n + " " + it.part.n); } });
+      } else if (st === "versaeumt") { alarms++; over.push(s.t + " Uhr: ALARM - Check versäumt"); }
+      else over.push(s.t + " Uhr: noch offen");
+    });
+    const lines = [subject, "", done + " von " + SLOTS.length + " Checks erledigt" + (alarms ? ", " + alarms + " versäumt" : "") + ", " + nR + " Mängel, " + nY + " gelbe Punkte.", "", "Prüfzeiten:", ...over.map(x => "- " + x), ""];
+    lines.push("Mängel:", ...(reds.length ? reds : ["- keine"]), "", "Gelb (sofort behoben):", ...(yellows.length ? yellows : ["- keine"]));
+    return { subject, body: lines.join("\n") };
+  }
+  const REPORT_TO = ["as@tonyromas.de", "p.froehlich@tonyromas.de"];
+  const FINAL = SLOTS.find(s => s.final);
+  // Bericht-Status: "nicht-faellig" | "offen" (Fenster läuft, noch nicht gesendet) | "gesendet" | "versaeumt"
+  function reportState(day, now) {
+    const doc = checks[day + "_" + FINAL.id];
+    if (doc && doc.reportSentAt) return "gesendet";
+    if (day < opDay(now)) return "versaeumt";
+    if (testMode) return doc ? "offen" : "nicht-faellig";
+    const nm = nowMin(now);
+    if (nm >= winEnd(FINAL)) return "versaeumt";
+    return doc ? "offen" : "nicht-faellig";
+  }
+  let mailTapped = false;
+  function renderReport() {
+    const now = new Date(), day = opDay(now);
+    const rs = reportState(day, now);
+    const sec = $("reportSec");
+    const fdoc = checks[day + "_" + FINAL.id];
+    const info = $("reportInfo");
+    if (rs !== "offen") {
+      mailTapped = false; $("reportActive").hidden = true; sec.classList.remove("ready");
+      $("reportState").textContent = "";
+      info.style.color = rs === "versaeumt" ? "var(--bad)" : "";
+      info.textContent = rs === "gesendet" ? "Heute gesendet um " + fmtTime(fdoc.reportSentAt) + " an " + (fdoc.reportTo || REPORT_TO.join(", ")) + "."
+        : rs === "versaeumt" ? "Alarm: Der Tagesbericht wurde heute nicht gesendet."
+        : "Wird nach dem 23:00-Endcheck freigeschaltet und muss bis " + fmtMin(winEnd(FINAL)) + " Uhr an " + REPORT_TO.join(" und ") + " gesendet werden." + (testMode ? " Im Testmodus: Endcheck 23:00 ausfüllen, dann erscheint er sofort." : "");
+      return;
+    }
+    $("reportActive").hidden = false; info.textContent = ""; info.style.color = "";
+    const rep = buildReport(day);
+    $("reportText").textContent = rep.body;
+    $("mailToTxt").textContent = REPORT_TO.join(", ");
+    sec.classList.add("ready");
+    $("reportState").textContent = testMode ? "Test" : "noch " + minsLeft(FINAL, now) + " Min bis " + fmtMin(winEnd(FINAL)) + " Uhr";
+    $("subjTxt").textContent = rep.subject;
+    $("mailLink").setAttribute("href", "mailto:" + REPORT_TO.join(",") + "?subject=" + encodeURIComponent(rep.subject) + "&body=" + encodeURIComponent(rep.body));
+    $("confirmSent").disabled = !mailTapped;
+    $("confirmHint").textContent = mailTapped ? "Nur bestätigen, wenn die Mail wirklich gesendet wurde." : "Erst nach dem Senden bestätigen.";
+  }
+  $("mailLink").addEventListener("click", () => { mailTapped = true; renderReport(); });
+  $("confirmSent").addEventListener("click", async () => {
+    const now = new Date(), day = opDay(now);
+    if (reportState(day, now) !== "offen") { toast("Zeitfenster abgelaufen."); renderAll(); return; }
+    const key = day + "_" + FINAL.id, coll = testMode ? "testchecks" : "checks";
+    const patch = { reportSentAt: now.toISOString(), reportTo: REPORT_TO.join(", ") };
+    $("confirmSent").disabled = true;
+    try {
+      if (mode === "db") await db.collection(coll).doc(key).update(patch);
+      else { const all = lsGet("wc-" + coll, {}); if (all[key]) Object.assign(all[key], patch); lsSet("wc-" + coll, all); }
+      checks[key] = Object.assign({}, checks[key], patch);
+      mailTapped = false; toast("Tagesbericht als gesendet vermerkt"); renderAll();
+    } catch (e) { $("confirmSent").disabled = false; toast("Speichern fehlgeschlagen. Bitte erneut versuchen."); }
+  });
+  function copyText(txt, el, label) {
+    const fallback = () => { try { const sel = window.getSelection(), rg = document.createRange(); rg.selectNodeContents(el); sel.removeAllRanges(); sel.addRange(rg); } catch (e) {} toast("Text markiert: lange drücken und „Kopieren“ wählen"); };
+    try { navigator.clipboard.writeText(txt).then(() => toast(label + " kopiert"), fallback); } catch (e) { fallback(); }
+  }
+  document.querySelectorAll("[data-copy]").forEach(btn => btn.addEventListener("click", () => {
+    const k = btn.getAttribute("data-copy");
+    mailTapped = true;
+    if (k === "to") copyText(REPORT_TO.join(", "), $("mailToTxt"), "Empfänger");
+    else if (k === "subj") copyText($("subjTxt").textContent, $("subjTxt"), "Betreff");
+    else copyText($("reportText").textContent, $("reportText"), "Bericht");
+    $("confirmSent").disabled = false;
+    $("confirmHint").textContent = "Nur bestätigen, wenn die Mail wirklich gesendet wurde.";
+  }));
+
+  function renderStore() {
+    $("storeInfo").textContent = mode === "db" ? "Checks werden zentral gespeichert und sind auf allen angemeldeten Geräten sichtbar."
+      : mode === "local" ? "Hinweis: Checks werden nur in diesem Browser gespeichert."
+      : "Daten werden geladen …";
+  }
+
+  function renderAll() {
+    if (!selected) selected = defaultSlot(new Date());
+    renderClock(); renderBanner(); renderSlots(); renderCheck(); renderIssues(); renderHistory(); renderStore();
+  }
+
+  function toast(msg) { const t = $("toast"); t.textContent = msg; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => t.hidden = true, 3000); }
+
+  // ---- save ----
+  async function submit(slot, day) {
+    if (!canSubmit(slot) || opDay(new Date()) !== day || (!testMode && nowMin(new Date()) >= winEnd(slot))) {
+      toast("Zeitfenster abgelaufen: der Check ist gesperrt."); redo = false; draft = {}; draftFix = {}; renderAll(); return;
+    }
+    const items = {};
+    ITEMS.forEach(it => { const d = draft[it.key]; items[it.key] = { s: d.s, c: d.s === "r" ? (d.c || "").trim().slice(0, 500) : "" }; });
+    const coll = testMode ? "testchecks" : "checks";
+    const doc = { test: testMode, date: day, slot: slot.id, doneAt: new Date().toISOString(), items, flushed: slot.final ? !!flushed : false, urinal: needsUrinal(slot, day) ? !!urinal : false, by: whoDraft.trim().slice(0, 24) };
+    const btn = $("submitBtn"); btn.disabled = true;
+    try {
+      if (mode === "db") await db.collection(coll).doc(day + "_" + slot.id).set(doc);
+      else { const all = lsGet("wc-" + coll, {}); all[day + "_" + slot.id] = doc; lsSet("wc-" + coll, all); }
+      (testMode ? testChecks : realChecks)[day + "_" + slot.id] = doc;
+      const toFix = Object.keys(draftFix).map(k => openGroupFor(k, day + "_" + slot.id)).filter(Boolean);
+      checks[day + "_" + slot.id] = doc;
+      for (const g of toFix) {
+        const fcoll = testMode ? "testfixes" : "fixes";
+        const fdoc = { check: g.d.date + "_" + g.d.slot, item: g.it.key, by: doc.by, at: new Date().toISOString() };
+        try {
+          if (mode === "db") await db.collection(fcoll).doc(g.fk).set(fdoc);
+          else { const all = lsGet("wc-" + fcoll, {}); all[g.fk] = fdoc; lsSet("wc-" + fcoll, all); }
+          activeFixes()[g.fk] = fdoc;
+        } catch (e) {}
+      }
+      redo = false; draft = {}; draftFix = {}; flushed = false; urinal = false; whoDraft = "";
+      toast((testMode ? "Test-Check " : "Check ") + slot.t + " Uhr gespeichert");
+      selected = null; renderAll();
+    } catch (e) {
+      btn.disabled = false;
+      toast(e && e.code === "invalid_argument" ? "Keine Schreibrechte für diese Seite." : "Speichern fehlgeschlagen. Bitte erneut versuchen.");
+    }
+  }
+
+  // ---- reminders ----
+  let audioCtx = null;
+  function beep() {
+    try {
+      if (!audioCtx) return;
+      [0, 0.35].forEach(off => {
+        const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+        o.frequency.value = 880; o.connect(g); g.connect(audioCtx.destination);
+        g.gain.setValueAtTime(0.2, audioCtx.currentTime + off); g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + off + 0.3);
+        o.start(audioCtx.currentTime + off); o.stop(audioCtx.currentTime + off + 0.3);
+      });
+    } catch (e) {}
+  }
+  function sysNotify(title, body) {
+    try { if ("Notification" in window && Notification.permission === "granted") new Notification(title, { body }); } catch (e) {}
+  }
+  $("notifyBtn").addEventListener("click", async () => {
+    try { audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)(); await audioCtx.resume(); } catch (e) {}
+    let sys = false;
+    try { if ("Notification" in window) sys = (await Notification.requestPermission()) === "granted"; } catch (e) {}
+    try { if (navigator.wakeLock) await navigator.wakeLock.request("screen"); } catch (e) {}
+    beep();
+    $("notifyBtn").textContent = sys ? "Erinnerungen an (Ton + Mitteilung)" : "Erinnerungen an (Ton + Hinweis)";
+    toast(sys ? "Erinnerungen eingeschaltet" : "Ton-Erinnerung eingeschaltet. Seite bitte geöffnet lassen.");
+  });
+  function tick() {
+    const now = new Date(), day = opDay(now);
+    if (false && !testMode && checks[day + "_" + FINAL.id] && reportState(day, now) === "versaeumt" && !notified.has(day + "_report")) {
+      notified.add(day + "_report"); beep(); setTimeout(beep, 900); sysNotify("Toilettencheck", "ALARM: Tagesbericht wurde nicht gesendet");
+    }
+    if (!testMode) SLOTS.forEach(s => {
+      const st = slotState(day, s, now);
+      ["faellig", "versaeumt"].forEach(level => {
+        const k = day + "_" + s.id + "_" + level;
+        if (st === level && !notified.has(k)) {
+          notified.add(k);
+          const msg = level === "faellig"
+            ? "Jetzt fällig: Toilettencheck " + s.t + " Uhr, 30 Minuten Zeit" + (s.final ? " (Endcheck, alle Becken durchspülen)" : "")
+            : "ALARM: Toilettencheck " + s.t + " Uhr wurde versäumt";
+          beep(); if (level === "versaeumt") setTimeout(beep, 900); sysNotify("Toilettencheck", msg);
+          if (level === "versaeumt" && selected === s.id) { redo = false; draft = {}; draftFix = {}; flushed = false; urinal = false; renderCheck(); }
+        }
+      });
+    });
+    if (document.activeElement && (document.activeElement.tagName === "TEXTAREA" || document.activeElement.tagName === "INPUT")) { renderClock(); renderBanner(); renderSlots(); return; }
+    const prevDay = tick.day; tick.day = day;
+    if (prevDay && prevDay !== day) selected = null;
+    renderClock(); renderBanner(); renderSlots(); renderIssues(); renderHistory();
+    if (!Object.keys(draft).length && !redo) renderCheck(); else updateSubmit();
+  }
+  // Mark already-past states as notified on load, so only new ones beep.
+  (function () { const now = new Date(), day = opDay(now); SLOTS.forEach(s => { const st = slotState(day, s, now); if (st === "versaeumt") { notified.add(day + "_" + s.id + "_faellig"); notified.add(day + "_" + s.id + "_versaeumt"); } if (st === "faellig") notified.add(day + "_" + s.id + "_faellig"); }); tick.day = day; })();
+
+  // ---- storage ----
+  function useLocal() { mode = "local"; realChecks = lsGet("wc-checks", {}); testChecks = lsGet("wc-testchecks", {}); realFixes = lsGet("wc-fixes", {}); testFixes = lsGet("wc-testfixes", {}); checks = testMode ? testChecks : realChecks; renderAll(); }
+  function setTest(on) {
+    testMode = on; lsSet("wc-test", on);
+    checks = on ? testChecks : realChecks;
+    selected = null; redo = false; draft = {}; draftFix = {}; flushed = false; urinal = false; detailKey = null;
+    if (!on) { const now = new Date(), day = opDay(now); SLOTS.forEach(s => { const st = slotState(day, s, now); if (st !== "offen") { notified.add(day + "_" + s.id + "_faellig"); if (st !== "faellig") notified.add(day + "_" + s.id + "_versaeumt"); } }); }
+    renderAll();
+    toast(on ? "Testmodus eingeschaltet" : "Testmodus ausgeschaltet");
+  }
+  $("testBtn").addEventListener("click", () => { if (!STAFF && OWNER) setTest(!testMode); });
+  let clearArmed = false;
+  $("clearTest").addEventListener("click", async () => {
+    const btn = $("clearTest");
+    if (!clearArmed) { clearArmed = true; btn.textContent = "Wirklich alle Testdaten löschen?"; setTimeout(() => { clearArmed = false; btn.textContent = "Testdaten löschen"; }, 4000); return; }
+    clearArmed = false; btn.textContent = "Testdaten löschen";
+    try {
+      if (mode === "db") { for (const k of Object.keys(testChecks)) await db.collection("testchecks").doc(k).delete(); for (const k of Object.keys(testFixes)) await db.collection("testfixes").doc(k).delete(); }
+      else { lsSet("wc-testchecks", {}); lsSet("wc-testfixes", {}); }
+      testChecks = {}; testFixes = {}; if (testMode) checks = testChecks;
+      selected = null; draft = {}; draftFix = {}; redo = false; renderAll(); toast("Testdaten gelöscht");
+    } catch (e) { toast("Löschen fehlgeschlagen. Bitte erneut versuchen."); }
+  });
+  renderAll();
+  setInterval(tick, 20000);
+
+  // ---- Anmeldung und Datenspeicher (Firebase) ----
+  firebase.initializeApp({
+    apiKey: "AIzaSyCw0ZRzrLZKTzlQikdNkW5l0UZcmOcHgPM",
+    authDomain: "toilettencheck.firebaseapp.com",
+    projectId: "toilettencheck",
+    storageBucket: "toilettencheck.firebasestorage.app",
+    messagingSenderId: "817772850691",
+    appId: "1:817772850691:web:0c4cd4d412e378b41be836"
+  });
+  const LOGIN = { team: "team@example.com", inhaber: "inhaber@example.com" };
+  let loginWho = "team";
+  document.querySelectorAll(".who-switch button").forEach(b => b.addEventListener("click", () => {
+    loginWho = b.dataset.who;
+    document.querySelectorAll(".who-switch button").forEach(x => x.classList.toggle("on", x === b));
+    $("pw").focus();
+  }));
+  $("loginForm").addEventListener("submit", async e => {
+    e.preventDefault();
+    $("loginBtn").disabled = true; $("loginMsg").textContent = "Anmelden …";
+    try { await firebase.auth().signInWithEmailAndPassword(LOGIN[loginWho], $("pw").value); $("pw").value = ""; }
+    catch (err) { $("loginMsg").textContent = "Anmeldung fehlgeschlagen. Passwort prüfen."; }
+    $("loginBtn").disabled = false;
+  });
+  $("logoutBtn").addEventListener("click", () => { if (confirmLogout.armed) { firebase.auth().signOut().then(() => location.reload()); } else { confirmLogout.armed = true; toast("Zum Abmelden nochmals tippen"); setTimeout(() => confirmLogout.armed = false, 4000); } });
+  function confirmLogout() {}
+  let started = false;
+  firebase.auth().onAuthStateChanged(user => {
+    if (!user) { $("login").hidden = false; $("app").hidden = true; return; }
+    $("login").hidden = true; $("app").hidden = false;
+    OWNER = user.email === LOGIN.inhaber; STAFF = !OWNER;
+    if (OWNER && lsGet("wc-test", false)) { testMode = true; checks = testChecks; selected = null; }
+    renderAll();
+    if (!started) { started = true; startDb(); }
+  });
+  function startDb() {
+    db = firebase.firestore();
+    const fallback = setTimeout(() => { if (mode === "loading") { $("storeInfo").textContent = "Keine Verbindung zum Speicher. Bitte Internet prüfen und Seite neu laden."; } }, 15000);
+    if (OWNER) {
+    db.collection("testchecks").orderBy("date", "desc").limit(200).onSnapshot(snap => {
+      const next = {};
+      snap.docs.forEach(d => { const v = d.data(); if (v && v.date && v.slot) next[v.date + "_" + v.slot] = v; });
+      testChecks = next;
+      if (testMode && mode === "db") { checks = testChecks; renderClock(); renderBanner(); renderSlots(); renderIssues(); renderHistory(); if (!Object.keys(draft).length && !redo) renderCheck(); }
+    }, () => {});
+    }
+    (OWNER ? ["fixes", "testfixes"] : ["fixes"]).forEach(coll => db.collection(coll).limit(500).onSnapshot(snap => {
+      const next = {};
+      snap.docs.forEach(d => { const v = d.data(); if (v && v.by && v.at) next[d.id] = v; });
+      if (coll === "fixes") realFixes = next; else testFixes = next;
+      if (mode === "db") renderIssues();
+    }, () => {}));
+    db.collection("checks").orderBy("date", "desc").limit(500).onSnapshot(snap => {
+      clearTimeout(fallback);
+      const next = {};
+      snap.docs.forEach(d => { const v = d.data(); if (v && v.date && v.slot) next[v.date + "_" + v.slot] = v; });
+      realChecks = next;
+      checks = testMode ? testChecks : realChecks;
+      const first = mode !== "db"; mode = "db";
+      if (first) { renderAll(); return; }
+      // keep an in-progress draft: only refresh the check card when nothing is being entered
+      const typing = Object.keys(draft).length > 0 || redo;
+      renderClock(); renderBanner(); renderSlots(); renderIssues(); renderHistory(); renderStore();
+      if (!typing) renderCheck();
+    }, err => { clearTimeout(fallback); $("storeInfo").textContent = "Speicher nicht erreichbar: " + (err && err.code || err) + ". Bitte Seite neu laden."; });
+  }
+})();
+</script>
+
+</body></html>
