@@ -1,0 +1,698 @@
+<!DOCTYPE html>
+<html lang="de"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Mängelanzeige</title>
+<meta name="claude:search" content="Mängelanzeige für Küche und Restaurant auf dem iPad. Mitarbeiter melden Defekte und Schäden mit Kommentar, Kürzel und optionalem Foto. Das Management bestätigt den Erhalt mit der ergriffenen Maßnahme und markiert behobene Mängel als erledigt. Mit Tagesbericht per E-Mail, ähnlich einem Schadensbuch oder Reparaturbuch.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Archivo:wght@600;800&display=swap">
+<style>
+/* VOICE: ruhiges Werkzeug für den Betrieb, klare Ampel-Zustände, große Tippflächen.
+   IDEA: das Reparaturbuch an der Pinnwand, jede Meldung eine Karte mit Laufzettel offen → bestätigt → erledigt.
+   PICTURE: die Liste offener Mängel selbst, nach Bereich getrennt, mit farbigem Statusstreifen.
+   COLOUR and TYPE: gleiche Familie wie der Toilettencheck (Archivo + Atkinson Hyperlegible), Akzent Werkstatt-Blau.
+   LAYOUT: iPad quer: links Meldung, rechts offene Mängel; darunter Erledigt und Tagesbericht. Schmal: alles gestapelt. */
+:root {
+  --bg: #f3f5f8; --surface: #fff; --line: #d6dce5; --fg: #141c26; --muted: #5a6676;
+  --accent: #1c5d99; --accent-fg: #fff;
+  --ok: #2f9e44; --ok-bg: #e6f6ea; --warn: #c98a00; --warn-bg: #fff4d1; --bad: #d6336c; --bad-bg: #fde8ef; --idle: #c4ccd6;
+  --font-display: "Archivo", "Helvetica Neue", Arial, sans-serif;
+  --font-body: "Atkinson Hyperlegible", "Segoe UI", system-ui, sans-serif;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #0f141b; --surface: #171f29; --line: #2a3644; --fg: #e5ecf3; --muted: #95a3b3;
+  --accent: #6aa8e6; --accent-fg: #071a2c;
+  --ok: #51cf66; --ok-bg: #16301d; --warn: #fcc419; --warn-bg: #352b0b; --bad: #f06595; --bad-bg: #3a1726; --idle: #3b4856; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #0f141b; --surface: #171f29; --line: #2a3644; --fg: #e5ecf3; --muted: #95a3b3;
+  --accent: #6aa8e6; --accent-fg: #071a2c;
+  --ok: #51cf66; --ok-bg: #16301d; --warn: #fcc419; --warn-bg: #352b0b; --bad: #f06595; --bad-bg: #3a1726; --idle: #3b4856; color-scheme: dark }
+* { box-sizing: border-box; min-width: 0; }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.45 var(--font-body); overflow-x: clip; }
+.wrap { max-width: 1320px; margin: 0 auto; padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) calc(40px + env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); display: grid; gap: 18px; }
+h1, h2, h3 { font-family: var(--font-display); margin: 0; text-wrap: balance; }
+h1 { font-size: 1.8rem; font-weight: 800; letter-spacing: -0.01em; }
+h2 { font-size: 1.2rem; font-weight: 800; }
+h3 { font-size: 1.02rem; font-weight: 600; }
+.muted { color: var(--muted); } .small { font-size: 0.85rem; }
+button, input, textarea, select { font: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: end; gap: 12px; }
+.clock { font-family: var(--font-display); font-weight: 800; font-size: 1.7rem; font-variant-numeric: tabular-nums; text-align: right; }
+.tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: flex-end; }
+.btn-ghost { background: transparent; border: 1px solid var(--line); color: var(--fg); border-radius: 10px; padding: 10px 14px; min-height: 44px; }
+.btn-ghost:hover { border-color: var(--accent); }
+.btn-ghost[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); font-weight: 700; }
+.btn-primary { background: var(--accent); color: var(--accent-fg); border: 0; border-radius: 10px; padding: 13px 22px; min-height: 48px; font-family: var(--font-display); font-weight: 800; font-size: 1.05rem; }
+.btn-ok { background: var(--ok); color: #fff; border: 0; border-radius: 10px; padding: 11px 16px; min-height: 44px; font-weight: 700; }
+.btn-warn { background: var(--warn); color: #1d1600; border: 0; border-radius: 10px; padding: 11px 16px; min-height: 44px; font-weight: 700; }
+button:disabled { opacity: 0.45; cursor: not-allowed; }
+.linkbtn { background: none; border: 0; padding: 4px 0; color: var(--muted); text-decoration: underline; font-size: 0.85rem; }
+.cols { display: grid; gap: 18px; }
+.col { display: grid; gap: 18px; align-content: start; }
+@media (min-width: 900px) { .cols { grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.25fr); align-items: start; } }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 18px; display: grid; gap: 14px; }
+.card-head { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; align-items: baseline; }
+.seg { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.seg button { border: 2px solid var(--line); background: var(--surface); color: var(--fg); border-radius: 12px; padding: 14px 10px; min-height: 60px; font-family: var(--font-display); font-weight: 800; font-size: 1.15rem; }
+.seg button[aria-pressed="true"] { border-color: var(--accent); background: var(--accent); color: var(--accent-fg); }
+.seg.prio button { font-size: 1rem; min-height: 48px; padding: 10px; }
+.seg.prio button[data-p="sofort"][aria-pressed="true"] { background: var(--bad); border-color: var(--bad); color: #fff; }
+label.f { display: grid; gap: 6px; font-weight: 700; }
+label.f span.opt { font-weight: 400; color: var(--muted); font-size: 0.85rem; }
+textarea, input[type=text], input[type=password], select { width: 100%; border: 2px solid var(--line); border-radius: 10px; padding: 10px 12px; background: var(--surface); color: var(--fg); font-size: 16px; }
+textarea { min-height: 96px; resize: vertical; }
+textarea:focus, input:focus, select:focus { border-color: var(--accent); }
+.row2 { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: end; }
+.photo { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+.photo img { width: 88px; height: 88px; object-fit: cover; border-radius: 10px; border: 1px solid var(--line); }
+.hint { font-size: 0.85rem; color: var(--muted); }
+.tabs { display: flex; flex-wrap: wrap; gap: 6px; }
+.tabs button { border: 1px solid var(--line); background: var(--surface); color: var(--fg); border-radius: 999px; padding: 8px 14px; min-height: 40px; }
+.tabs button[aria-pressed="true"] { background: var(--fg); color: var(--bg); border-color: var(--fg); font-weight: 700; }
+.group { display: grid; gap: 10px; }
+.group > h3 { padding-bottom: 4px; border-bottom: 1px solid var(--line); display: flex; justify-content: space-between; gap: 8px; }
+.list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.m { border: 1px solid var(--line); border-left: 6px solid var(--bad); border-radius: 0 12px 12px 0; background: var(--surface); padding: 12px 14px; display: grid; gap: 8px; }
+.m.bestaetigt { border-left-color: var(--warn); }
+.m.erledigt { border-left-color: var(--ok); }
+.m .top { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; align-items: baseline; }
+.m .txt { font-size: 1.05rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+.badge { display: inline-block; border-radius: 999px; padding: 2px 10px; font-size: 0.8rem; font-weight: 700; white-space: nowrap; }
+.badge.offen { background: var(--bad-bg); color: var(--bad); }
+.badge.bestaetigt { background: var(--warn-bg); color: var(--warn); }
+.badge.erledigt { background: var(--ok-bg); color: var(--ok); }
+.badge.sofort { background: var(--bad); color: #fff; }
+.steps { display: grid; gap: 4px; font-size: 0.9rem; border-top: 1px dashed var(--line); padding-top: 8px; }
+.steps div { overflow-wrap: anywhere; }
+.steps b { font-weight: 700; }
+.act { display: grid; gap: 8px; background: var(--bg); border-radius: 10px; padding: 12px; }
+.act .btns { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.act input[type=text] { max-width: 10rem; }
+.thumb { background: none; border: 0; padding: 0; }
+.thumb img { width: 64px; height: 64px; object-fit: cover; border-radius: 8px; border: 1px solid var(--line); }
+.empty { padding: 12px 14px; border-radius: 10px; background: var(--ok-bg); color: var(--fg); }
+.banner { border-radius: 12px; padding: 14px 16px; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; justify-content: space-between; background: var(--warn-bg); border: 2px solid var(--warn); }
+.testbar { background: repeating-linear-gradient(135deg, var(--warn-bg) 0 14px, var(--surface) 14px 28px); border: 2px dashed var(--warn); border-radius: 12px; padding: 12px 14px; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }
+.mgmt { border: 2px solid var(--accent); border-radius: 12px; padding: 10px 14px; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; background: var(--surface); }
+.report { margin: 0; white-space: pre-wrap; font-family: var(--font-body); font-size: 0.9rem; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 12px; max-height: 320px; overflow: auto; }
+.copygrid { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px 12px; align-items: center; border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
+.copygrid > * { overflow-wrap: anywhere; }
+.toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(20px + env(safe-area-inset-bottom, 0px)); background: var(--fg); color: var(--bg); padding: 12px 18px; border-radius: 10px; font-weight: 700; z-index: 30; max-width: 90vw; }
+.overlay { position: fixed; inset: 0; background: rgba(10, 15, 22, 0.55); display: grid; place-items: center; z-index: 25; padding: 16px; }
+.dialog { background: var(--surface); color: var(--fg); border-radius: 16px; padding: 20px; width: min(420px, 100%); display: grid; gap: 14px; max-height: 92vh; overflow: auto; }
+.dialog img { width: 100%; border-radius: 10px; }
+details summary { cursor: pointer; font-weight: 700; min-height: 32px; }
+[hidden] { display: none !important; }
+@media (max-width: 520px) { .row2 { grid-template-columns: 1fr; } .copygrid { grid-template-columns: 1fr auto; } .copygrid > span:first-child { grid-column: 1 / -1; } }
+@media (prefers-reduced-motion: no-preference) { .m.neu { animation: pop 1.2s ease-out; } @keyframes pop { from { box-shadow: 0 0 0 4px var(--accent); } to { box-shadow: 0 0 0 0 transparent; } } }
+.loginwrap { min-height: 100vh; display: grid; place-items: center; padding: 16px; }
+.logincard { width: min(420px, 100%); display: grid; gap: 12px; }
+.logincard input { border: 1px solid var(--line); border-radius: 8px; padding: 12px; font: inherit; background: var(--surface); color: var(--fg); }
+.who-switch { display: flex; gap: 8px; }
+.who-switch button { flex: 1; padding: 12px; }
+.who-switch button.on { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); font-weight: 700; }
+</style>
+<script src="../js/firebase-app-compat.js"></script>
+<script src="../js/firebase-auth-compat.js"></script>
+<script src="../js/firebase-firestore-compat.js"></script>
+</head><body>
+<div id="login" class="loginwrap" hidden>
+  <form class="card logincard" id="loginForm">
+    <h1>Mängelanzeige</h1>
+    <div class="who-switch" role="group" aria-label="Anmelden als">
+      <button type="button" class="btn-ghost on" data-who="team">Mitarbeiter</button>
+      <button type="button" class="btn-ghost" data-who="inhaber">Inhaber</button>
+    </div>
+    <label class="small muted" for="pw">Passwort (wie beim Toilettencheck)</label>
+    <input id="pw" type="password" autocomplete="current-password" required>
+    <button class="btn-primary" type="submit" id="loginBtn">Anmelden</button>
+    <div class="hint" id="loginMsg"></div>
+  </form>
+</div>
+<div class="wrap" id="app" hidden>
+  <header>
+    <div>
+      <h1>Mängelanzeige</h1>
+      <div class="muted" id="today">&nbsp;</div>
+    </div>
+    <div>
+      <div class="clock" id="clock">--:--</div>
+      <div class="tools">
+        <button class="btn-ghost" id="testBtn" type="button" aria-pressed="false" hidden>Testmodus: aus</button>
+        <button class="btn-ghost" id="notifyBtn" type="button">Ton bei neuer Meldung</button>
+        <button class="btn-ghost" id="mgmtBtn" type="button" hidden>Management</button>
+        <button class="btn-ghost" id="logoutBtn" type="button">Abmelden</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="testbar" id="testbar" hidden>
+    <div><strong>Testmodus aktiv.</strong> Test-Meldungen werden getrennt gespeichert und erscheinen nicht im echten Bericht.</div>
+    <button class="btn-ghost" id="clearTest" type="button">Testdaten löschen</button>
+  </div>
+  <div class="mgmt" id="mgmtBar" hidden>
+    <div><strong>Management-Modus.</strong> <span class="small muted" id="mgmtInfo"></span></div>
+    <div class="tools">
+      <button class="btn-ghost" id="pinSetBtn" type="button" hidden>PIN festlegen</button>
+      <button class="btn-ghost" id="lockBtn" type="button">Sperren</button>
+    </div>
+  </div>
+  <div id="banner" hidden></div>
+  <p class="small muted" id="storeInfo" style="margin:0">Daten werden geladen …</p>
+
+  <div class="cols">
+    <div class="col">
+      <section class="card" aria-labelledby="newH">
+        <div class="card-head"><h2 id="newH">Mangel melden</h2><span class="small muted">Defekt oder Schaden</span></div>
+        <div class="seg" role="group" aria-label="Bereich" id="areaSeg">
+          <button type="button" data-a="kueche" aria-pressed="false">Küche</button>
+          <button type="button" data-a="restaurant" aria-pressed="false">Restaurant</button>
+        </div>
+        <label class="f" for="txt">Was ist defekt oder beschädigt?
+          <textarea id="txt" maxlength="800" placeholder="z. B. Spülmaschine zieht kein Wasser, Stuhl an Tisch 12 wackelt, Kühlhaus-Tür schließt nicht"></textarea>
+        </label>
+        <div>
+          <div class="small" style="font-weight:700;margin-bottom:6px">Dringlichkeit</div>
+          <div class="seg prio" role="group" aria-label="Dringlichkeit" id="prioSeg">
+            <button type="button" data-p="normal" aria-pressed="true">Normal</button>
+            <button type="button" data-p="sofort" aria-pressed="false">Dringend</button>
+          </div>
+        </div>
+        <div class="photo">
+          <label class="btn-ghost" for="camIn" style="display:inline-flex;align-items:center">Kamera</label>
+          <label class="btn-ghost" for="photoIn" style="display:inline-flex;align-items:center">Fotomediathek</label>
+          <input id="camIn" type="file" accept="image/*" capture="environment" hidden>
+          <input id="photoIn" type="file" accept="image/*" hidden>
+          <img id="photoPrev" alt="Vorschau des Fotos" hidden>
+          <button type="button" class="linkbtn" id="photoDel" hidden>Foto entfernen</button>
+          <span class="hint">optional</span>
+        </div>
+        <div class="row2">
+          <label class="f" for="who">Kürzel (Pflicht)<input id="who" type="text" maxlength="24" autocomplete="off" placeholder="Kürzel"></label>
+          <button class="btn-primary" id="sendBtn" type="button" disabled>Mangel melden</button>
+        </div>
+        <div class="hint" id="sendHint"></div>
+      </section>
+
+      <section class="card" id="reportSec" hidden>
+        <div class="card-head"><h2>Tagesbericht</h2><span class="small muted" id="reportState"></span></div>
+        <p style="margin:0" id="reportInfo"></p>
+        <details id="reportBox">
+          <summary>Bericht anzeigen und senden</summary>
+          <div style="display:grid;gap:14px;margin-top:10px">
+            <pre class="report" id="reportText"></pre>
+            <div class="tools" style="justify-content:flex-start">
+              <a class="btn-primary" id="mailLink" href="#" target="_blank" rel="noopener" style="text-decoration:none">In Mail öffnen</a>
+              <span class="hint">Öffnet sich kein Mailprogramm, die Teile unten kopieren.</span>
+            </div>
+            <div class="copygrid">
+              <span class="small muted">An</span><strong id="mailToTxt"></strong><button class="btn-ghost" type="button" data-copy="to">Kopieren</button>
+              <span class="small muted">Betreff</span><span id="subjTxt"></span><button class="btn-ghost" type="button" data-copy="subj">Kopieren</button>
+              <span class="small muted">Text</span><span class="muted small">Bericht oben</span><button class="btn-ghost" type="button" data-copy="body">Kopieren</button>
+            </div>
+            <div class="tools" style="justify-content:flex-start">
+              <button class="btn-ghost" id="confirmSent" type="button">Bericht ist gesendet</button>
+              <span class="hint">Nur bestätigen, wenn die Mail wirklich raus ist.</span>
+            </div>
+          </div>
+        </details>
+      </section>
+    </div>
+
+    <div class="col">
+      <section class="card" aria-labelledby="openH">
+        <div class="card-head"><h2 id="openH">Offene Mängel</h2><span class="small muted" id="openCount"></span></div>
+        <div class="tabs" role="group" aria-label="Filter" id="filterTabs">
+          <button type="button" data-f="alle" aria-pressed="true">Alle</button>
+          <button type="button" data-f="kueche" aria-pressed="false">Küche</button>
+          <button type="button" data-f="restaurant" aria-pressed="false">Restaurant</button>
+        </div>
+        <p class="small muted" style="margin:0" id="openHint"></p>
+        <div id="openList" style="display:grid;gap:18px"></div>
+      </section>
+      <section class="card" aria-labelledby="doneH">
+        <div class="card-head"><h2 id="doneH">Erledigt</h2><span class="small muted">letzte 30 Tage</span></div>
+        <ul class="list" id="doneList"></ul>
+      </section>
+    </div>
+  </div>
+</div>
+<div class="toast" id="toast" hidden></div>
+<div class="overlay" id="overlay" hidden><div class="dialog" id="dialog" role="dialog" aria-modal="true"></div></div>
+
+<script>
+// Für ältere iPads (Safari < 14): replaceChildren nachrüsten
+if (!Element.prototype.replaceChildren) Element.prototype.replaceChildren = function () { while (this.firstChild) this.removeChild(this.firstChild); this.append.apply(this, arguments); };
+{
+  const AREAS = { kueche: "Küche", restaurant: "Restaurant" };
+  const MASS = ["Reparatur beauftragt", "Ersatzteil bestellt", "Wird intern repariert", "Andere Maßnahme"];
+  const REPORT_TO = ["as@tonyromas.de", "p.froehlich@tonyromas.de"];
+  const REPORT_TIME = "02:00";
+  // Betriebstag läuft von 02:00 bis 02:00 am nächsten Morgen. Der Bericht um 02:00 umfasst den gerade beendeten Betriebstag.
+  const bizDay = t => dateKey(new Date(new Date(t).getTime() - 2 * 3600e3));
+  const reportDay = () => bizDay(Date.now() - 864e5);
+  const LOCK_MIN = 5; // Management sperrt sich nach 5 Minuten ohne Eingabe
+  const STAFF = location.hash === "#mitarbeiter";
+
+  const $ = id => document.getElementById(id);
+  function h(tag, attrs, ...kids) {
+    const el = document.createElement(tag);
+    if (attrs) for (const k in attrs) {
+      const v = attrs[k];
+      if (k === "class") el.className = v;
+      else if (k.startsWith("on")) el.addEventListener(k.slice(2), v);
+      else if (v !== false && v != null) el.setAttribute(k, v);
+    }
+    kids.flat().forEach(c => { if (c != null && c !== false) el.append(c instanceof Node ? c : String(c)); });
+    return el;
+  }
+  const pad = n => String(n).padStart(2, "0");
+  const dateKey = d => d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate());
+  const fmtDT = iso => { const d = new Date(iso); return d.toLocaleDateString("de-DE", { weekday: "short", day: "2-digit", month: "2-digit" }) + " " + pad(d.getHours()) + ":" + pad(d.getMinutes()); };
+  const fmtLong = key => { const [y, m, d] = key.split("-").map(Number); return new Date(y, m - 1, d).toLocaleDateString("de-DE", { weekday: "long", day: "2-digit", month: "2-digit", year: "numeric" }); };
+  const daysOpen = iso => { const a = new Date(iso); a.setHours(0, 0, 0, 0); const b = new Date(); b.setHours(0, 0, 0, 0); return Math.round((b - a) / 864e5); };
+  const ageTxt = iso => { const n = daysOpen(iso); return n === 0 ? "heute" : n === 1 ? "seit gestern" : "seit " + n + " Tagen"; };
+  const lsGet = (k, f) => { try { const v = localStorage.getItem(k); return v == null ? f : JSON.parse(v); } catch (e) { return f; } };
+  const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
+  function toast(msg) { const t = $("toast"); t.textContent = msg; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => t.hidden = true, 3200); }
+
+  // ---- Zustand ----
+  let db = null, mode = "loading", OWNER = false;
+  let testMode = false;
+  let real = {}, test = {}, reports = {}, testReports = {};
+  let pinHash = null;
+  let mgmt = true, mgmtTimer = null; // ohne PIN: Bestätigen und Erledigt für alle, jeweils mit Kürzel
+  let area = null, prio = "normal", photo = null, filter = "alle";
+  let openForm = null; // { id, kind: "ack"|"done" }
+  let soundOn = false, audioCtx = null;
+  const seen = new Set(); let firstLoad = true;
+  const items = () => testMode ? test : real;
+  const coll = () => testMode ? "testmaengel" : "maengel";
+  const fotoColl = () => testMode ? "testfotos" : "fotos";
+  const repColl = () => testMode ? "testberichte" : "berichte";
+
+  // ---- Speicher ----
+  async function put(c, id, doc) {
+    if (mode === "db") return db.collection(c).doc(id).set(doc);
+    const all = lsGet("mg-" + c, {}); all[id] = doc; lsSet("mg-" + c, all);
+  }
+  async function patch(c, id, p) {
+    if (mode === "db") return db.collection(c).doc(id).update(p);
+    const all = lsGet("mg-" + c, {}); all[id] = Object.assign({}, all[id], p); lsSet("mg-" + c, all);
+  }
+  async function del(c, id) {
+    if (mode === "db") return db.collection(c).doc(id).delete();
+    const all = lsGet("mg-" + c, {}); delete all[id]; lsSet("mg-" + c, all);
+  }
+  async function getFoto(id) {
+    if (mode === "db") { const s = await db.collection(fotoColl()).doc(id).get(); const v = s && (typeof s.data === "function" ? s.data() : s); return v && v.data; }
+    return (lsGet("mg-" + fotoColl(), {})[id] || {}).data;
+  }
+  function useLocal() {
+    mode = "local";
+    real = lsGet("mg-maengel", {}); test = lsGet("mg-testmaengel", {});
+    reports = lsGet("mg-berichte", {}); testReports = lsGet("mg-testberichte", {});
+    renderAll();
+  }
+
+  // ---- Management ----
+  async function sha(s) {
+    const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode("maengel:" + s));
+    return Array.from(new Uint8Array(b)).map(x => x.toString(16).padStart(2, "0")).join("");
+  }
+  function touchMgmt() {
+    return;
+    clearTimeout(mgmtTimer);
+    mgmtTimer = setTimeout(() => { mgmt = false; openForm = null; renderAll(); toast("Management gesperrt"); }, LOCK_MIN * 60000);
+  }
+  ["pointerdown", "keydown"].forEach(ev => document.addEventListener(ev, touchMgmt, { passive: true }));
+  function closeDialog() { $("overlay").hidden = true; $("dialog").replaceChildren(); }
+  $("overlay").addEventListener("click", e => { if (e.target === $("overlay")) closeDialog(); });
+  document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("overlay").hidden) closeDialog(); });
+  function pinDialog() {
+    const d = $("dialog");
+    if (!pinHash) {
+      d.replaceChildren(h("h2", null, "Management"), h("p", { style: "margin:0" }, OWNER ? "Sie sind Inhaber dieser App und haben den Management-Modus immer." : "Es ist noch keine PIN festgelegt. Der Inhaber der App legt sie im Management-Modus fest."),
+        h("div", { class: "tools" }, h("button", { type: "button", class: "btn-ghost", onclick: closeDialog }, "Schließen")));
+      $("overlay").hidden = false; return;
+    }
+    const inp = h("input", { type: "password", inputmode: "numeric", autocomplete: "off", maxlength: "12", "aria-label": "PIN", placeholder: "PIN" });
+    const err = h("div", { class: "small", style: "color:var(--bad)" });
+    const go = async () => {
+      if ((await sha(inp.value.trim())) === pinHash) { mgmt = true; touchMgmt(); closeDialog(); renderAll(); toast("Management entsperrt"); }
+      else { err.textContent = "PIN falsch."; inp.value = ""; inp.focus(); }
+    };
+    inp.addEventListener("keydown", e => { if (e.key === "Enter") go(); });
+    d.replaceChildren(h("h2", null, "Management entsperren"), inp, err,
+      h("div", { class: "tools" }, h("button", { type: "button", class: "btn-ghost", onclick: closeDialog }, "Abbrechen"), h("button", { type: "button", class: "btn-primary", onclick: go }, "Entsperren")));
+    $("overlay").hidden = false; setTimeout(() => inp.focus(), 50);
+  }
+  function pinSetDialog() {
+    const a = h("input", { type: "password", inputmode: "numeric", maxlength: "12", placeholder: "Neue PIN (mind. 4 Ziffern)", "aria-label": "Neue PIN" });
+    const b = h("input", { type: "password", inputmode: "numeric", maxlength: "12", placeholder: "PIN wiederholen", "aria-label": "PIN wiederholen" });
+    const err = h("div", { class: "small", style: "color:var(--bad)" });
+    const save = async () => {
+      const p = a.value.trim();
+      if (p.length < 4) { err.textContent = "Mindestens 4 Zeichen."; return; }
+      if (p !== b.value.trim()) { err.textContent = "Die beiden Eingaben sind verschieden."; return; }
+      try { const hs = await sha(p); await put("config", "app", { pinHash: hs, at: new Date().toISOString() }); pinHash = hs; closeDialog(); renderAll(); toast("PIN gespeichert"); }
+      catch (e) { err.textContent = "Speichern fehlgeschlagen. Nur der Inhaber darf die PIN ändern."; }
+    };
+    $("dialog").replaceChildren(h("h2", null, "Management-PIN festlegen"), h("p", { class: "small muted", style: "margin:0" }, "Mit dieser PIN entsperrt das Management auf den iPads die Bestätigung und das Erledigt-Markieren."), a, b, err,
+      h("div", { class: "tools" }, h("button", { type: "button", class: "btn-ghost", onclick: closeDialog }, "Abbrechen"), h("button", { type: "button", class: "btn-primary", onclick: save }, "Speichern")));
+    $("overlay").hidden = false; setTimeout(() => a.focus(), 50);
+  }
+  $("mgmtBtn").addEventListener("click", () => { if (mgmt) return; pinDialog(); });
+  $("lockBtn").addEventListener("click", () => { if (OWNER) { toast("Als Inhaber bleibt der Management-Modus an."); return; } mgmt = false; openForm = null; renderAll(); toast("Management gesperrt"); });
+  $("pinSetBtn").addEventListener("click", pinSetDialog);
+
+  // ---- Neue Meldung ----
+  $("areaSeg").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; area = b.dataset.a; renderForm(); });
+  $("prioSeg").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; prio = b.dataset.p; renderForm(); });
+  $("txt").addEventListener("input", renderForm);
+  $("who").addEventListener("input", renderForm);
+  ["camIn", "photoIn"].forEach(id => $(id).addEventListener("change", async () => {
+    const f = $(id).files && $(id).files[0]; if (!f) return;
+    try { photo = await shrink(f); renderForm(); } catch (e) { toast("Foto konnte nicht gelesen werden."); }
+    $(id).value = "";
+  }));
+  $("photoDel").addEventListener("click", () => { photo = null; renderForm(); });
+  function shrink(file) {
+    return new Promise((res, rej) => {
+      const url = URL.createObjectURL(file), img = new Image();
+      img.onload = () => {
+        const max = 900, k = Math.min(1, max / Math.max(img.width, img.height));
+        const c = document.createElement("canvas"); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+        c.getContext("2d").drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
+        let q = 0.7, out = c.toDataURL("image/jpeg", q);
+        while (out.length > 200000 && q > 0.3) { q -= 0.1; out = c.toDataURL("image/jpeg", q); }
+        res(out);
+      };
+      img.onerror = rej; img.src = url;
+    });
+  }
+  function missing() {
+    const p = [];
+    if (!area) p.push("Bereich wählen");
+    if (!$("txt").value.trim()) p.push("Mangel beschreiben");
+    if (!$("who").value.trim()) p.push("Kürzel eintragen");
+    return p;
+  }
+  function renderForm() {
+    document.querySelectorAll("#areaSeg button").forEach(b => b.setAttribute("aria-pressed", b.dataset.a === area ? "true" : "false"));
+    document.querySelectorAll("#prioSeg button").forEach(b => b.setAttribute("aria-pressed", b.dataset.p === prio ? "true" : "false"));
+    $("photoPrev").hidden = !photo; if (photo) $("photoPrev").src = photo; $("photoDel").hidden = !photo;
+    const m = missing();
+    $("sendBtn").disabled = !!m.length || mode === "loading";
+    $("sendHint").textContent = mode === "loading" ? "Speicher wird verbunden …" : m.join(" · ");
+  }
+  $("sendBtn").addEventListener("click", async () => {
+    if (missing().length) return;
+    const now = new Date();
+    const id = dateKey(now) + "-" + pad(now.getHours()) + pad(now.getMinutes()) + pad(now.getSeconds()) + "-" + Math.random().toString(36).slice(2, 6);
+    const doc = { bereich: area, text: $("txt").value.trim().slice(0, 800), prio, by: $("who").value.trim().slice(0, 24), at: now.toISOString(), status: "offen", foto: !!photo, test: testMode };
+    $("sendBtn").disabled = true;
+    try {
+      if (photo) await put(fotoColl(), id, { data: photo });
+      await put(coll(), id, doc);
+      items()[id] = doc; seen.add(id);
+      area = null; prio = "normal"; photo = null; $("txt").value = ""; $("who").value = "";
+      if (document.activeElement) try { document.activeElement.blur(); } catch (e) {}
+      toast("Mangel gemeldet. Danke!"); renderAll();
+    } catch (e) { toast(e && e.code === "invalid_argument" ? "Keine Schreibrechte für diese Seite." : "Speichern fehlgeschlagen. Bitte erneut versuchen."); renderForm(); }
+  });
+
+  // ---- Listen ----
+  $("filterTabs").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; filter = b.dataset.f; renderLists(); });
+  function stepsView(m) {
+    const s = h("div", { class: "steps" });
+    s.append(h("div", null, h("b", null, "Gemeldet: "), fmtDT(m.at) + " von " + m.by));
+    if (m.ackAt) s.append(h("div", null, h("b", null, "Erhalt bestätigt: "), fmtDT(m.ackAt) + " von " + m.ackBy + " · " + (m.massnahme || ""), m.ackNote ? h("div", null, m.ackNote) : null));
+    if (m.doneAt) s.append(h("div", null, h("b", null, "Erledigt: "), fmtDT(m.doneAt) + " von " + m.doneBy, m.doneNote ? h("div", null, m.doneNote) : null));
+    return s;
+  }
+  function badge(m) { return h("span", { class: "badge " + m.status }, m.status === "offen" ? "offen, Erhalt nicht bestätigt" : m.status === "bestaetigt" ? "in Bearbeitung" : "erledigt"); }
+  function actionView(id, m) {
+    if (!mgmt) return null;
+    if (openForm && openForm.id === id) {
+      const kind = openForm.kind;
+      const st = openForm;
+      const note = h("textarea", { maxlength: "500", placeholder: kind === "ack" ? "z. B. Firma Müller beauftragt, Termin Donnerstag" : "z. B. Dichtung getauscht, läuft wieder", style: "min-height:72px" });
+      note.value = st.note || "";
+      const who = h("input", { type: "text", maxlength: "24", placeholder: "Kürzel", autocomplete: "off", "aria-label": "Kürzel" });
+      who.value = st.who || "";
+      let sel = null;
+      if (kind === "ack") {
+        sel = h("select", { "aria-label": "Maßnahme" }, h("option", { value: "" }, "Maßnahme wählen …"), MASS.map(x => h("option", { value: x }, x)));
+        sel.value = st.mass || "";
+      }
+      const ok = h("button", { type: "button", class: kind === "ack" ? "btn-warn" : "btn-ok" }, kind === "ack" ? "Erhalt bestätigen" : "Als erledigt speichern");
+      const check = () => { st.note = note.value; st.who = who.value; if (sel) st.mass = sel.value; ok.disabled = !who.value.trim() || (kind === "ack" && (!sel.value || !note.value.trim())); };
+      [note, who].forEach(x => x.addEventListener("input", check)); if (sel) sel.addEventListener("change", check);
+      check();
+      ok.addEventListener("click", async () => {
+        ok.disabled = true;
+        const now = new Date().toISOString();
+        const p = kind === "ack"
+          ? { status: "bestaetigt", ackAt: now, ackBy: who.value.trim().slice(0, 24), massnahme: sel.value, ackNote: note.value.trim().slice(0, 500) }
+          : { status: "erledigt", doneAt: now, doneBy: who.value.trim().slice(0, 24), doneNote: note.value.trim().slice(0, 500) };
+        try { await patch(coll(), id, p); items()[id] = Object.assign({}, m, p); openForm = null; toast(kind === "ack" ? "Erhalt bestätigt" : "Mangel erledigt"); renderAll(); }
+        catch (e) { ok.disabled = false; toast("Speichern fehlgeschlagen. Bitte erneut versuchen."); }
+      });
+      return h("div", { class: "act" },
+        h("strong", null, kind === "ack" ? "Erhalt bestätigen" : "Als erledigt markieren"),
+        sel, h("label", { class: "f" }, kind === "ack" ? "Kommentar (Pflicht)" : h("span", null, "Kommentar ", h("span", { class: "opt" }, "optional")), note),
+        h("div", { class: "btns" }, who, ok, h("button", { type: "button", class: "btn-ghost", onclick: () => { openForm = null; renderLists(); } }, "Abbrechen")));
+    }
+    const b = h("div", { class: "btns", style: "display:flex;flex-wrap:wrap;gap:8px" });
+    if (m.status === "offen") b.append(h("button", { type: "button", class: "btn-warn", onclick: () => { openForm = { id, kind: "ack" }; renderLists(); } }, "Erhalt bestätigen"));
+    else b.append(h("button", { type: "button", class: "btn-ok", onclick: () => { openForm = { id, kind: "done" }; renderLists(); } }, "Als erledigt markieren"));
+    return b;
+  }
+  function card(id, m) {
+    const fresh = !firstLoad && !seen.has(id); seen.add(id);
+    const li = h("li", { class: "m " + m.status + (fresh ? " neu" : "") });
+    li.append(h("div", { class: "top" },
+      h("div", { style: "display:flex;gap:6px;flex-wrap:wrap;align-items:center" }, badge(m), m.prio === "sofort" && m.status !== "erledigt" ? h("span", { class: "badge sofort" }, "dringend") : null, filter === "alle" || m.status === "erledigt" ? h("span", { class: "small muted" }, AREAS[m.bereich] || "") : null),
+      h("span", { class: "small muted" }, m.status === "erledigt" ? fmtDT(m.doneAt) : "gemeldet " + ageTxt(m.at))));
+    const body = h("div", { style: "display:flex;gap:12px;align-items:flex-start" }, h("div", { class: "txt", style: "flex:1" }, m.text));
+    if (m.foto) {
+      const t = h("button", { type: "button", class: "thumb", "aria-label": "Foto ansehen" }, h("span", { class: "small muted" }, "Foto"));
+      getFoto(id).then(src => { if (src && /^data:image\//.test(src)) t.replaceChildren(h("img", { src, alt: "Foto zum Mangel" })); }).catch(() => {});
+      t.addEventListener("click", async () => { const src = await getFoto(id).catch(() => null); if (!src || !/^data:image\//.test(src)) return; $("dialog").replaceChildren(h("img", { src, alt: "Foto zum Mangel" }), h("div", { class: "tools" }, h("button", { type: "button", class: "btn-ghost", onclick: closeDialog }, "Schließen"))); $("overlay").hidden = false; });
+      body.append(t);
+    }
+    li.append(body, stepsView(m));
+    if (m.status !== "erledigt") li.append(actionView(id, m));
+    else if (mgmt) li.append(h("div", null, h("button", { type: "button", class: "linkbtn", onclick: () => reopen(id, m) }, "wieder öffnen")));
+    return li;
+  }
+  let reopenArmed = null;
+  async function reopen(id, m) {
+    if (reopenArmed !== id) { reopenArmed = id; toast("Zum Wieder-Öffnen nochmals tippen"); setTimeout(() => { if (reopenArmed === id) reopenArmed = null; }, 4000); return; }
+    reopenArmed = null;
+    const p = { status: m.ackAt ? "bestaetigt" : "offen", doneAt: null, doneBy: null, doneNote: null };
+    try { await patch(coll(), id, p); items()[id] = Object.assign({}, m, p); toast("Wieder offen"); renderAll(); } catch (e) { toast("Speichern fehlgeschlagen."); }
+  }
+  function sortOpen(a, b) {
+    const pa = (a[1].status === "offen" ? 0 : 2) + (a[1].prio === "sofort" ? 0 : 1), pb = (b[1].status === "offen" ? 0 : 2) + (b[1].prio === "sofort" ? 0 : 1);
+    return pa - pb || a[1].at.localeCompare(b[1].at);
+  }
+  function renderLists() {
+    document.querySelectorAll("#filterTabs button").forEach(b => b.setAttribute("aria-pressed", b.dataset.f === filter ? "true" : "false"));
+    const all = Object.entries(items()).filter(([, m]) => m && m.at);
+    const open = all.filter(([, m]) => m.status !== "erledigt");
+    const nOffen = open.filter(([, m]) => m.status === "offen").length;
+    $("openCount").textContent = open.length ? open.length + " offen" + (nOffen ? ", davon " + nOffen + " ohne Bestätigung" : "") : "";
+    $("openHint").textContent = "Management: zuerst den Erhalt mit Maßnahme bestätigen, nach der Reparatur als erledigt markieren.";
+    const box = $("openList"); box.replaceChildren();
+    const keys = filter === "alle" ? Object.keys(AREAS) : [filter];
+    keys.forEach(a => {
+      const rows = open.filter(([, m]) => m.bereich === a).sort(sortOpen);
+      const ul = h("ul", { class: "list" });
+      if (!rows.length) ul.append(h("li", { class: "empty" }, "Keine offenen Mängel " + (a === "kueche" ? "in der Küche" : "im Restaurant") + "."));
+      rows.forEach(([id, m]) => ul.append(card(id, m)));
+      box.append(h("div", { class: "group" }, h("h3", null, h("span", null, AREAS[a]), h("span", { class: "small muted" }, rows.length ? rows.length + " offen" : "")), ul));
+    });
+    const since = new Date(); since.setDate(since.getDate() - 30);
+    const done = all.filter(([, m]) => m.status === "erledigt" && m.doneAt && new Date(m.doneAt) >= since && (filter === "alle" || m.bereich === filter))
+      .sort((a, b) => b[1].doneAt.localeCompare(a[1].doneAt));
+    const dl = $("doneList"); dl.replaceChildren();
+    if (!done.length) dl.append(h("li", { class: "small muted" }, "Noch nichts erledigt."));
+    done.slice(0, 60).forEach(([id, m]) => dl.append(card(id, m)));
+    if (mode !== "loading") firstLoad = false;
+  }
+
+  // ---- Tagesbericht ----
+  function buildReport(day) {
+    const all = Object.values(items()).filter(m => m && m.at);
+    const subject = (testMode ? "[TEST] " : "") + "Mängelbericht " + fmtLong(day);
+    const neu = all.filter(m => bizDay(m.at) === day);
+    const erl = all.filter(m => m.doneAt && bizDay(m.doneAt) === day);
+    const open = all.filter(m => m.status !== "erledigt").sort((a, b) => a.at.localeCompare(b.at));
+    const line = m => "- " + AREAS[m.bereich] + (m.prio === "sofort" ? " [DRINGEND]" : "") + ": " + m.text.replace(/\s+/g, " ") + " (gemeldet " + fmtDT(m.at) + " von " + m.by + ")";
+    const L = [subject, "", open.length + " offene Mängel (" + open.filter(m => m.status === "offen").length + " ohne Bestätigung), " + neu.length + " neu gemeldet, " + erl.length + " erledigt (Betriebstag 02:00 bis 02:00 Uhr).", ""];
+    Object.keys(AREAS).forEach(a => {
+      const rows = open.filter(m => m.bereich === a);
+      L.push("OFFEN " + AREAS[a].toUpperCase() + ":");
+      if (!rows.length) L.push("- keine");
+      rows.forEach(m => {
+        L.push(line(m) + ", " + ageTxt(m.at));
+        L.push(m.status === "offen" ? "  Status: ERHALT NICHT BESTÄTIGT" : "  Status: in Bearbeitung, " + (m.massnahme || "") + (m.ackNote ? ": " + m.ackNote.replace(/\s+/g, " ") : "") + " (" + m.ackBy + ", " + fmtDT(m.ackAt) + ")");
+      });
+      L.push("");
+    });
+    L.push("NEU GEMELDET:", ...(neu.length ? neu.map(line) : ["- keine"]), "");
+    L.push("ERLEDIGT:", ...(erl.length ? erl.map(m => line(m) + "\n  Erledigt von " + m.doneBy + (m.doneNote ? ": " + m.doneNote.replace(/\s+/g, " ") : "")) : ["- keine"]));
+    return { subject, body: L.join("\n") };
+  }
+  function renderReport() {
+    const day = reportDay();
+    const rep = buildReport(day);
+    const sent = (testMode ? testReports : reports)[day];
+    $("reportText").textContent = rep.body;
+    $("subjTxt").textContent = rep.subject;
+    $("mailToTxt").textContent = REPORT_TO.join(", ");
+    $("mailLink").setAttribute("href", "mailto:" + REPORT_TO.join(",") + "?subject=" + encodeURIComponent(rep.subject) + "&body=" + encodeURIComponent(rep.body));
+    $("reportInfo").textContent = sent ? "Bericht für " + fmtLong(day) + " gesendet am " + fmtDT(sent.at) + " an " + REPORT_TO.join(" und ") + "." : "Bericht für " + fmtLong(day) + " (02:00 bis 02:00 Uhr). Geht täglich um " + REPORT_TIME + " Uhr nachts an " + REPORT_TO.join(" und ") + ".";
+    $("reportState").textContent = sent ? "gesendet" : "";
+  }
+  $("mailLink").addEventListener("click", () => {});
+  function copyText(txt, el, label) {
+    const fallback = () => { try { const s = window.getSelection(), r = document.createRange(); r.selectNodeContents(el); s.removeAllRanges(); s.addRange(r); } catch (e) {} toast("Text markiert: lange drücken und „Kopieren“ wählen"); };
+    try { navigator.clipboard.writeText(txt).then(() => toast(label + " kopiert"), fallback); } catch (e) { fallback(); }
+  }
+  document.querySelectorAll("[data-copy]").forEach(btn => btn.addEventListener("click", () => {
+    const k = btn.getAttribute("data-copy");
+    if (k === "to") copyText(REPORT_TO.join(", "), $("mailToTxt"), "Empfänger");
+    else if (k === "subj") copyText($("subjTxt").textContent, $("subjTxt"), "Betreff");
+    else copyText($("reportText").textContent, $("reportText"), "Bericht");
+  }));
+  $("confirmSent").addEventListener("click", async () => {
+    const day = reportDay(), doc = { at: new Date().toISOString(), to: REPORT_TO.join(", ") };
+    try { await put(repColl(), day, doc); (testMode ? testReports : reports)[day] = doc; renderReport(); toast("Bericht als gesendet vermerkt"); } catch (e) { toast("Speichern fehlgeschlagen."); }
+  });
+
+  // ---- Kopf, Banner ----
+  function renderTop() {
+    const now = new Date();
+    $("clock").textContent = pad(now.getHours()) + ":" + pad(now.getMinutes());
+    $("today").textContent = now.toLocaleDateString("de-DE", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+    $("testBtn").hidden = STAFF || !OWNER;
+    $("testBtn").textContent = testMode ? "Testmodus: an" : "Testmodus: aus";
+    $("testBtn").setAttribute("aria-pressed", testMode ? "true" : "false");
+    $("testbar").hidden = !testMode;
+    $("mgmtBtn").hidden = true;
+    $("mgmtBar").hidden = true;
+    $("pinSetBtn").hidden = !OWNER || STAFF;
+    $("lockBtn").hidden = OWNER;
+    $("mgmtInfo").textContent = OWNER ? (pinHash ? "PIN ist festgelegt." : "Noch keine PIN festgelegt: auf den iPads kann das Management sonst nicht entsperren.") : "Sperrt sich nach " + LOCK_MIN + " Minuten ohne Eingabe.";
+    const open = Object.values(items()).filter(m => m && m.status === "offen");
+    const old = open.filter(m => daysOpen(m.at) >= 1);
+    const b = $("banner");
+    if (old.length) {
+      b.className = "banner"; b.hidden = false;
+      b.replaceChildren(h("div", null, h("strong", null, old.length === 1 ? "1 Mangel wartet seit mehr als einem Tag auf Bestätigung" : old.length + " Mängel warten seit mehr als einem Tag auf Bestätigung")));
+    } else { b.hidden = true; b.replaceChildren(); }
+    $("storeInfo").style.cssText = mode === "local" ? "color:var(--bad);font-weight:700;font-size:1rem;border:2px solid var(--bad);background:var(--bad-bg);border-radius:10px;padding:10px 12px" : "";
+    $("storeInfo").textContent = mode === "local" ? "Achtung: keine Verbindung zur gemeinsamen Datenbank. Meldungen werden nur auf diesem Gerät gespeichert und erscheinen nicht im Bericht. Bitte die App über den Link öffnen." : mode === "db" ? "Meldungen werden in der App gespeichert und sind auf allen Geräten mit Zugriff sichtbar." : mode === "local" ? "Hinweis: Meldungen werden nur in diesem Browser gespeichert." : "Daten werden geladen …";
+  }
+  function renderAll() { renderTop(); renderForm(); renderLists(); renderReport(); }
+
+  // ---- Ton ----
+  function beep() {
+    try { if (!audioCtx) return; [0, 0.3].forEach(o => { const os = audioCtx.createOscillator(), g = audioCtx.createGain(); os.frequency.value = 740; os.connect(g); g.connect(audioCtx.destination); g.gain.setValueAtTime(0.2, audioCtx.currentTime + o); g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + o + 0.25); os.start(audioCtx.currentTime + o); os.stop(audioCtx.currentTime + o + 0.25); }); } catch (e) {}
+  }
+  $("notifyBtn").addEventListener("click", async () => {
+    try { audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)(); await audioCtx.resume(); } catch (e) {}
+    try { if (navigator.wakeLock) await navigator.wakeLock.request("screen"); } catch (e) {}
+    soundOn = true; beep(); $("notifyBtn").textContent = "Ton an"; $("notifyBtn").setAttribute("aria-pressed", "true");
+    toast("Ton bei neuen Meldungen eingeschaltet. Seite geöffnet lassen.");
+  });
+
+  // ---- Testmodus ----
+  $("testBtn").addEventListener("click", () => { if (STAFF || !OWNER) return; testMode = !testMode; lsSet("mg-test", testMode); openForm = null; renderAll(); toast(testMode ? "Testmodus eingeschaltet" : "Testmodus ausgeschaltet"); });
+  let clearArmed = false;
+  $("clearTest").addEventListener("click", async () => {
+    const btn = $("clearTest");
+    if (!clearArmed) { clearArmed = true; btn.textContent = "Wirklich alle Testdaten löschen?"; setTimeout(() => { clearArmed = false; btn.textContent = "Testdaten löschen"; }, 4000); return; }
+    clearArmed = false; btn.textContent = "Testdaten löschen";
+    try {
+      for (const [k, m] of Object.entries(test)) { await del("testmaengel", k); if (m.foto) await del("testfotos", k); }
+      for (const k of Object.keys(testReports)) await del("testberichte", k);
+      test = {}; testReports = {}; renderAll(); toast("Testdaten gelöscht");
+    } catch (e) { toast("Löschen fehlgeschlagen."); }
+  });
+  window.addEventListener("hashchange", () => { if ((location.hash === "#mitarbeiter") !== STAFF) location.reload(); });
+
+  renderAll();
+  setInterval(() => { const a = document.activeElement; if (a && /^(TEXTAREA|INPUT|SELECT)$/.test(a.tagName)) { renderTop(); return; } renderTop(); renderReport(); }, 20000);
+
+  // ---- Anmeldung und Datenspeicher (Firebase, wie Toilettencheck) ----
+  firebase.initializeApp({
+    apiKey: "AIzaSyCw0ZRzrLZKTzlQikdNkW5l0UZcmOcHgPM",
+    authDomain: "toilettencheck.firebaseapp.com",
+    projectId: "toilettencheck",
+    storageBucket: "toilettencheck.firebasestorage.app",
+    messagingSenderId: "817772850691",
+    appId: "1:817772850691:web:0c4cd4d412e378b41be836"
+  });
+  const LOGIN = { team: "team@example.com", inhaber: "inhaber@example.com" };
+  let loginWho = "team";
+  document.querySelectorAll(".who-switch button").forEach(b => b.addEventListener("click", () => {
+    loginWho = b.dataset.who;
+    document.querySelectorAll(".who-switch button").forEach(x => x.classList.toggle("on", x === b));
+    $("pw").focus();
+  }));
+  $("loginForm").addEventListener("submit", async e => {
+    e.preventDefault();
+    $("loginBtn").disabled = true; $("loginMsg").textContent = "Anmelden …";
+    try { await firebase.auth().signInWithEmailAndPassword(LOGIN[loginWho], $("pw").value); $("pw").value = ""; $("loginMsg").textContent = ""; }
+    catch (err) { $("loginMsg").textContent = "Anmeldung fehlgeschlagen. Passwort prüfen."; }
+    $("loginBtn").disabled = false;
+  });
+  let logoutArmed = false;
+  $("logoutBtn").addEventListener("click", () => {
+    if (logoutArmed) { firebase.auth().signOut().then(() => location.reload()); return; }
+    logoutArmed = true; toast("Zum Abmelden nochmals tippen"); setTimeout(() => logoutArmed = false, 4000);
+  });
+  let started = false;
+  firebase.auth().onAuthStateChanged(user => {
+    if (!user) { $("login").hidden = false; $("app").hidden = true; return; }
+    $("login").hidden = true; $("app").hidden = false;
+    OWNER = user.email === LOGIN.inhaber;
+    if (OWNER && !STAFF && lsGet("mg-test", false)) testMode = true;
+    renderAll();
+    if (!started) { started = true; startDb(); }
+  });
+  function startDb() {
+    db = firebase.firestore();
+    try { db.settings({ ignoreUndefinedProperties: true }); } catch (e) {}
+    const fallback = setTimeout(() => { if (mode === "loading") { $("storeInfo").textContent = "Keine Verbindung zum Speicher. Bitte Internet prüfen und Seite neu laden."; } }, 15000);
+    const refresh = () => { const a = document.activeElement; if (openForm || (a && /^(TEXTAREA|INPUT|SELECT)$/.test(a.tagName))) { renderTop(); renderReport(); } else renderAll(); };
+    const watch = (c, set) => db.collection(c).limit(1000).onSnapshot(snap => {
+      const next = {}; snap.docs.forEach(d => { const v = d.data(); if (v) next[d.id] = v; }); set(next);
+      if (mode === "db") refresh();
+    }, () => {});
+    if (OWNER) { watch("testmaengel", v => test = v); watch("testberichte", v => testReports = v); }
+    db.collection("maengel").limit(1000).onSnapshot(snap => {
+      clearTimeout(fallback);
+      const next = {}; snap.docs.forEach(d => { const v = d.data(); if (v) next[d.id] = v; });
+      const isNew = mode === "db" && Object.keys(next).some(k => !real[k] && !seen.has(k));
+      real = next;
+      if (isNew && soundOn && !testMode) beep();
+      const first = mode !== "db"; mode = "db";
+      if (!first) { refresh(); return; }
+      renderAll();
+    }, err => {
+      clearTimeout(fallback);
+      $("storeInfo").textContent = "Speicher nicht erreichbar: " + (err && err.code || err) + ". Bitte Seite neu laden.";
+      $("storeInfo").style.cssText = "color:var(--bad);font-weight:700";
+    });
+  }
+}
+</script>
+</body></html>
